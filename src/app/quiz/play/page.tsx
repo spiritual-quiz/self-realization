@@ -1656,7 +1656,7 @@ function QuizPlayInner() {
             <span>Play Another Quiz</span>
           </Link>
           <div className="flex flex-wrap items-center gap-3">
-            {/* Button 1: Download Only Certificate */}
+            {/* Button 1: Download Certificate */}
             <button
               type="button"
               onClick={handleDownloadCertificateOnly}
@@ -1664,7 +1664,7 @@ function QuizPlayInner() {
               className="px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 text-white shadow-md flex items-center gap-2 cursor-pointer"
             >
               <Download className="w-4 h-4 text-amber-200" />
-              <span>{generatingPdf ? "Generating..." : "Download Only Certificate"}</span>
+              <span>{generatingPdf ? "Generating..." : "Download Certificate"}</span>
             </button>
 
             {/* Button 2: Download Full Report */}
@@ -1785,7 +1785,7 @@ function QuizPlayInner() {
             className="py-3 px-6 rounded-xl font-bold text-xs sm:text-sm bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 hover:from-amber-700 text-white shadow-lg flex items-center justify-center gap-2 cursor-pointer"
           >
             <Download className="w-4 h-4 text-amber-200" />
-            <span>{generatingPdf ? "Generating..." : "Download Only Certificate"}</span>
+            <span>{generatingPdf ? "Generating..." : "Download Certificate"}</span>
           </button>
 
           <button
@@ -2033,10 +2033,10 @@ function QuizPlayInner() {
             <img src="/images/quiz/thinking.gif" alt="preloaded thinking" />
           </div>
 
-          {/* Correct Answer Celebration Emoticon (Restarts from frame 0, clearly positioned below header on mobile) */}
+          {/* Correct Answer Celebration Emoticon (Restarts from frame 0, centered right in the middle of the screen) */}
           {correctAnimation && (
-            <div className="fixed top-20 sm:top-24 left-1/2 -translate-x-1/2 z-[99999] pointer-events-none flex flex-col items-center animate-pop-in drop-shadow-2xl">
-              <div className="relative w-28 h-28 sm:w-36 sm:h-36 drop-shadow-[0_15px_30px_rgba(0,0,0,0.5)] animate-bounce">
+            <div className="fixed inset-0 z-[99999] pointer-events-none flex flex-col items-center justify-center animate-pop-in drop-shadow-2xl">
+              <div className="relative w-32 h-32 sm:w-44 sm:h-44 drop-shadow-[0_20px_40px_rgba(0,0,0,0.6)] animate-bounce">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/images/quiz/dance.gif"
@@ -2044,17 +2044,17 @@ function QuizPlayInner() {
                   className="w-full h-full object-contain filter drop-shadow-xl"
                 />
               </div>
-              <div className="mt-1.5 px-4 py-1.5 rounded-full bg-emerald-600 text-white font-black text-xs sm:text-sm border-2 border-emerald-300 shadow-xl flex items-center gap-1.5 animate-pulse">
+              <div className="mt-2 px-5 py-2 rounded-full bg-emerald-600 text-white font-black text-xs sm:text-base border-2 border-emerald-300 shadow-2xl flex items-center gap-2 animate-pulse">
                 <span>+{floatingScore || 10} Points!</span>
                 <span>⭐ 🌸</span>
               </div>
             </div>
           )}
 
-          {/* Wrong Answer Crying Emoticon (Restarts from frame 0, clearly positioned below header on mobile) */}
+          {/* Wrong Answer Crying Emoticon (Restarts from frame 0, centered right in the middle of the screen) */}
           {wrongAnimation && (
-            <div className="fixed top-20 sm:top-24 left-1/2 -translate-x-1/2 z-[99999] pointer-events-none flex flex-col items-center animate-pop-in drop-shadow-2xl">
-              <div className="relative w-28 h-28 sm:w-36 sm:h-36 drop-shadow-[0_15px_30px_rgba(0,0,0,0.5)] animate-shake">
+            <div className="fixed inset-0 z-[99999] pointer-events-none flex flex-col items-center justify-center animate-pop-in drop-shadow-2xl">
+              <div className="relative w-32 h-32 sm:w-44 sm:h-44 drop-shadow-[0_20px_40px_rgba(0,0,0,0.6)] animate-shake">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/images/quiz/cry.gif"
@@ -2062,16 +2062,16 @@ function QuizPlayInner() {
                   className="w-full h-full object-contain filter drop-shadow-xl"
                 />
               </div>
-              <div className="mt-1.5 px-3.5 py-1 rounded-full bg-rose-600 text-white font-black text-xs sm:text-sm border-2 border-rose-300 shadow-xl flex items-center gap-1.5">
+              <div className="mt-2 px-5 py-2 rounded-full bg-rose-600 text-white font-black text-xs sm:text-base border-2 border-rose-300 shadow-2xl flex items-center gap-2">
                 <span>गलत उत्तर / Incorrect • Keep Going!</span>
                 <span>😢</span>
               </div>
             </div>
           )}
 
-          {/* Thinking Animation (3D Animated Thinking Emoticon T1 visible after 5s when user is thinking) */}
+          {/* Thinking Animation (3D Animated Thinking Emoticon T1 visible after 5s on the LEFT side so it never covers questions) */}
           {isThinking && !isAnswered && (
-            <div className="fixed sm:absolute top-20 sm:top-3 right-3 sm:right-6 z-50 pointer-events-none animate-think-float drop-shadow-[0_12px_24px_rgba(0,0,0,0.35)]">
+            <div className="fixed sm:absolute top-20 sm:top-3 left-3 sm:left-6 z-50 pointer-events-none animate-think-float drop-shadow-[0_12px_24px_rgba(0,0,0,0.35)]">
               <div className="relative w-24 h-24 sm:w-32 sm:h-32 md:w-36 md:h-36">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
