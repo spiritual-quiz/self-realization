@@ -302,13 +302,6 @@ function QuizPlayInner() {
   const [activeTheme, setActiveTheme] = useState<QuizThemeCombination>(() => {
     return QUIZ_THEMES[Math.floor(Math.random() * QUIZ_THEMES.length)];
   });
-
-  const handleShuffleTheme = () => {
-    setActiveTheme((prev) => {
-      const remaining = QUIZ_THEMES.filter((t) => t.id !== prev.id);
-      return remaining[Math.floor(Math.random() * remaining.length)];
-    });
-  };
   
   // Audio Controls (Configured centrally by Admin)
   const [soundFxEnabled, setSoundFxEnabled] = useState(true);
@@ -1937,10 +1930,10 @@ function QuizPlayInner() {
       <div className="w-full max-w-5xl mx-auto flex flex-col h-full justify-between gap-1 sm:gap-2 relative z-10">
         
         {/* 1. COMPACT STREAMLINED ROYAL HUD BAR */}
-        <div className={`shrink-0 bg-gradient-to-r ${activeTheme.hudBg} border-2 ${activeTheme.hudBorder} rounded-2xl px-3 sm:px-5 py-1.5 sm:py-2 shadow-[0_4px_25px_rgba(0,0,0,0.5)] flex items-center justify-between gap-2 text-white transition-all`}>
+        <div className={`shrink-0 bg-gradient-to-r ${activeTheme.hudBg} border-2 ${activeTheme.hudBorder} rounded-xl sm:rounded-2xl px-2 sm:px-4 py-1 sm:py-1.5 shadow-[0_4px_25px_rgba(0,0,0,0.5)] flex items-center justify-between gap-1.5 sm:gap-2 text-white transition-all`}>
           
           {/* Left: Exit Link & Progress Pill */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <Link
               href="/quiz"
               onClick={() => {
@@ -1949,65 +1942,61 @@ function QuizPlayInner() {
                   bgAudioRef.current.currentTime = 0;
                 }
               }}
-              className="text-[11px] sm:text-xs font-bold px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-amber-200 transition-colors"
+              className="text-[10px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg bg-white/10 hover:bg-white/20 text-amber-200 transition-colors"
             >
               ← Exit
             </Link>
-            <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300 text-amber-200 text-xs font-black">
+            <span className="px-2 sm:px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300 text-amber-200 text-[10px] sm:text-xs font-black">
               {currentIndex + 1}/{questions.length}
             </span>
           </div>
 
           {/* Center: Open Gita Plaque & Live Timer */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <div className="hidden md:flex items-center gap-1.5 bg-black/30 border border-amber-400/60 px-3 py-0.5 rounded-xl shadow-xs">
               <span className="text-xs">📖</span>
               <span className="text-xs font-serif font-black text-amber-200 tracking-wide">{quizTitle}</span>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-gradient-to-r from-amber-500/20 via-amber-400/30 to-amber-500/20 px-3 py-0.5 rounded-full border border-amber-300 shadow-inner">
+            <div className="flex items-center gap-1 sm:gap-1.5 bg-gradient-to-r from-amber-500/20 via-amber-400/30 to-amber-500/20 px-2 sm:px-3 py-0.5 rounded-full border border-amber-300 shadow-inner">
               <span className="text-amber-300 text-xs hidden sm:inline">🌿</span>
-              <Timer className={`w-3.5 h-3.5 ${isTimerUrgent ? "text-rose-400 animate-spin" : "text-amber-300"}`} />
-              <span className={`font-mono font-black text-xs sm:text-sm ${isTimerUrgent ? "text-rose-300 animate-pulse" : "text-amber-100"}`}>
+              <Timer className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${isTimerUrgent ? "text-rose-400 animate-spin" : "text-amber-300"}`} />
+              <span className={`font-mono font-black text-[11px] sm:text-sm ${isTimerUrgent ? "text-rose-300 animate-pulse" : "text-amber-100"}`}>
                 {timeLeft}s
               </span>
               <span className="text-amber-300 text-xs hidden sm:inline">🌿</span>
             </div>
           </div>
 
-            {/* Right: Score, Audio Toggle & Theme Shuffle */}
-            <div className="flex items-center gap-2 sm:gap-3">
-              <div className="flex items-center gap-1 bg-amber-400/20 border border-amber-300/60 px-2.5 py-0.5 rounded-xl">
-                <Trophy className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
-                <span className="font-black text-amber-300 text-xs">{score} Pts</span>
-              </div>
-
-              {/* Theme Shuffle Button (Approach B: click anytime for a fresh surprise color!) */}
-              <button
-                type="button"
-                onClick={handleShuffleTheme}
-                className="flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer bg-white/10 hover:bg-white/20 text-white border border-white/20 shadow-xs"
-                title={`Current Theme: ${activeTheme.name} (Click to shuffle colors)`}
-              >
-                <Palette className="w-3.5 h-3.5 text-amber-300" />
-                <span className="hidden sm:inline">Theme</span>
-              </button>
-
-              {/* Music Toggle (Pre-configured volume set by Admin) */}
-              <button
-                type="button"
-                onClick={toggleBgMusic}
-                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer border ${
-                  bgMusicPlaying 
-                    ? "bg-amber-500/30 text-amber-200 border-amber-400/50 shadow-sm" 
-                    : "bg-white/10 text-white/70 hover:text-white border-white/20"
-                }`}
-                title={bgMusicPlaying ? "Pause Background Music" : "Play Background Music"}
-              >
-                <Music className="w-3.5 h-3.5" />
-                <span>{bgMusicPlaying ? "Music ON" : "Music OFF"}</span>
-              </button>
+          {/* Right: Score & Audio Symbol Toggle */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <div className="flex items-center gap-1 bg-amber-400/20 border border-amber-300/60 px-2 sm:px-2.5 py-0.5 rounded-xl">
+              <Trophy className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-300 fill-amber-300" />
+              <span className="font-black text-amber-300 text-[10px] sm:text-xs">{score} Pts</span>
             </div>
+
+            {/* Audio Toggle: Compact Symbol on Mobile to Prevent Screen Overflow */}
+            <button
+              type="button"
+              onClick={toggleBgMusic}
+              className={`p-1.5 sm:px-2.5 sm:py-1 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center gap-1 ${
+                bgMusicPlaying 
+                  ? "bg-amber-500/30 text-amber-200 border-amber-400/50 shadow-xs" 
+                  : "bg-white/10 text-white/50 hover:text-white border-white/20"
+              }`}
+              title={bgMusicPlaying ? "Music ON (Click to Mute)" : "Music Muted (Click to Play)"}
+              aria-label={bgMusicPlaying ? "Mute Music" : "Play Music"}
+            >
+              {bgMusicPlaying ? (
+                <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300 animate-pulse" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white/50" />
+              )}
+              <span className="hidden sm:inline text-[11px]">
+                {bgMusicPlaying ? "Music ON" : "Muted"}
+              </span>
+            </button>
+          </div>
         </div>
 
         {/* 2. THIN NEON PROGRESS BAR */}
