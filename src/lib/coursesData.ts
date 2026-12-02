@@ -1,3 +1,17 @@
+import { resolveImageUrlByTag } from "./imageLibrary";
+
+function toYoutubeEmbedUrl(url?: string): string {
+  const fallback = "https://www.youtube-nocookie.com/embed/fDcfkZ5y6oA";
+  if (!url || !url.trim()) return fallback;
+  const trimmed = url.trim();
+  if (trimmed.includes("/embed/")) return trimmed;
+  const watchMatch = trimmed.match(/[?&]v=([^&]+)/);
+  if (watchMatch?.[1]) return `https://www.youtube-nocookie.com/embed/${watchMatch[1]}`;
+  const shortMatch = trimmed.match(/youtu\.be\/([^?&]+)/);
+  if (shortMatch?.[1]) return `https://www.youtube-nocookie.com/embed/${shortMatch[1]}`;
+  return trimmed;
+}
+
 export interface CourseLesson {
   id: string;
   title: { en: string; hi: string };
@@ -50,11 +64,11 @@ export function getCourseById(id: string): LMSCourse | undefined {
         const match = parsed.find((c) => c.id === id);
         if (match) {
           // Ensure lessons structure exists
-          const lessonsList: CourseLesson[] = match.lessonsList || (match.modules ? match.modules.map((m: any, idx: number) => ({
+          const lessonsList: CourseLesson[] = match.lessonsList || (match.modules && match.modules.length > 0 ? match.modules.map((m: any, idx: number) => ({
             id: `${match.id}-lesson-${idx + 1}`,
             title: m.title || { en: m.titleEn || `Lesson ${idx + 1}`, hi: m.titleHi || `सत्र ${idx + 1}` },
             duration: m.length || "30 mins",
-            videoUrl: m.videoUrl || "https://www.youtube-nocookie.com/embed/fDcfkZ5y6oA",
+            videoUrl: toYoutubeEmbedUrl(m.videoUrl),
             summary: {
               en: match.desc?.en || "Systematic exploration of Vedic philosophy, devotional lifestyle, and Bhagavad-gita wisdom.",
               hi: match.desc?.hi || "वैदिक दर्शन, भक्तिमय जीवनशैली और भगवद्गीता के अमर संदेश का व्यवस्थित अध्ययन।"
@@ -86,7 +100,7 @@ export function getCourseById(id: string): LMSCourse | undefined {
             price: match.price || "Free Access",
             isPaid: match.isPaid || false,
             instructor: match.instructor || "ISKCON NVCC Scholars",
-            thumbnail: match.thumbnail || "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png",
+            thumbnail: resolveImageUrlByTag(match.thumbnail || match.image) || "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png",
             mode: match.mode || "Online & Offline (Hybrid)",
             timing: match.timing || "Every Sunday: 10:00 AM – 11:30 AM IST",
             venue: match.venue || "Sri Sri Radha Vrindavanchandra Mandir",

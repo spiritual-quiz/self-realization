@@ -25,6 +25,7 @@ import ClassRegistrationModal, { ClassItem } from "@/components/common/ClassRegi
 import { db } from "@/lib/firebase/client";
 import { collection, getDocs, query, limit, onSnapshot } from "firebase/firestore";
 import { subscribeToCatalogSync, getDeletedCourseIds } from "@/lib/catalogSync";
+import { resolveImageUrlByTag } from "@/lib/imageLibrary";
 
 // Zero hardcoded courses: 100% database-driven from Firestore
 const DEFAULT_COURSES: any[] = [];
@@ -221,7 +222,7 @@ export default function CoursesCataloguePage() {
                 <div className="relative w-full h-48 sm:h-52 bg-gradient-to-br from-slate-950 via-indigo-950 to-stone-900 overflow-hidden">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={c.thumbnail || c.image || "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png"}
+                    src={resolveImageUrlByTag(c.thumbnail || c.image) || "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png"}
                     alt={getLocalized(c.title)}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
                   />
@@ -284,7 +285,7 @@ export default function CoursesCataloguePage() {
                   {/* Hours & Self-Paced Access Row */}
                   <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
                     <span className="text-slate-500 font-semibold">{c.duration || "4 Hours"}</span>
-                    <span className="text-sky-600 font-bold">Start: Immediate / Dec 17</span>
+                    <span className="text-sky-600 font-bold">Start: {c.startDate || "Immediate Access"}</span>
                   </div>
 
                   {/* Certificate Badge */}
@@ -316,10 +317,10 @@ export default function CoursesCataloguePage() {
                       id: c.id,
                       title: typeof c.title === "object" ? c.title : { en: c.title, hi: c.title },
                       description: typeof c.desc === "object" ? c.desc : { en: c.desc || "", hi: c.desc || "" },
-                      image: c.thumbnail || c.image,
+                      image: resolveImageUrlByTag(c.thumbnail || c.image) || c.thumbnail || c.image,
                       isPaid: !!c.isPaid,
                       price: c.price,
-                      date: c.timing || "Immediate Access",
+                      date: c.startDate || c.timing || "Immediate Access",
                       time: c.timing || "Self-Paced / Weekly",
                       mode: c.mode || "Online & Offline (Hybrid)",
                       venue: c.venue || "ISKCON Mandir",

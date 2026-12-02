@@ -347,14 +347,21 @@ export default function AdminDashboardPage() {
   const [lmsTitleHi, setLmsTitleHi] = useState("");
   const [lmsDescEn, setLmsDescEn] = useState("");
   const [lmsDescHi, setLmsDescHi] = useState("");
+  const [lmsInstructor, setLmsInstructor] = useState("ISKCON NVCC Scholars");
   const [lmsLevel, setLmsLevel] = useState("Beginner");
   const [lmsDuration, setLmsDuration] = useState("4 Hours");
   const [lmsLessons, setLmsLessons] = useState("6 Lessons");
+  const [lmsTiming, setLmsTiming] = useState("Every Sunday: 10:00 AM – 11:30 AM IST");
+  const [lmsStartDate, setLmsStartDate] = useState("Immediate Access");
+  const [lmsMode, setLmsMode] = useState("Online & Offline (Hybrid)");
+  const [lmsVenue, setLmsVenue] = useState("ISKCON Mandir");
+  const [lmsRoomNumber, setLmsRoomNumber] = useState("Room 108");
+  const [lmsIsPaid, setLmsIsPaid] = useState(false);
   const [lmsPrice, setLmsPrice] = useState("Free Access");
   const [lmsImage, setLmsImage] = useState("bhakti-vaibhava");
   const [lmsWhatsappUrl, setLmsWhatsappUrl] = useState("https://chat.whatsapp.com/SelfRealizationLMS");
-  const [lmsModules, setLmsModules] = useState<{ titleEn: string; titleHi: string; length: string }[]>([
-    { titleEn: "Introduction & Overview", titleHi: "प्रस्तावना एवं परिचय", length: "30 mins" }
+  const [lmsModules, setLmsModules] = useState<{ titleEn: string; titleHi: string; length: string; videoUrl?: string }[]>([
+    { titleEn: "Introduction & Overview", titleHi: "प्रस्तावना एवं परिचय", length: "30 mins", videoUrl: "" }
   ]);
 
   // Normal / Ongoing Course Modal State (Requirement 4)
@@ -941,13 +948,20 @@ export default function AdminDashboardPage() {
     setLmsTitleHi("");
     setLmsDescEn("");
     setLmsDescHi("");
+    setLmsInstructor("ISKCON NVCC Scholars");
     setLmsLevel("Beginner");
     setLmsDuration("4 Hours");
-    setLmsLessons("6 Lessons");
+    setLmsLessons("1 Lesson");
+    setLmsTiming("Every Sunday: 10:00 AM – 11:30 AM IST");
+    setLmsStartDate("Immediate Access");
+    setLmsMode("Online & Offline (Hybrid)");
+    setLmsVenue("ISKCON Mandir");
+    setLmsRoomNumber("Room 108");
+    setLmsIsPaid(false);
     setLmsPrice("Free Access");
     setLmsImage("bhakti-vaibhava");
     setLmsWhatsappUrl("https://chat.whatsapp.com/SelfRealizationLMS");
-    setLmsModules([{ titleEn: "Session 1: Introduction", titleHi: "सत्र 1: प्रस्तावना", length: "30 mins" }]);
+    setLmsModules([{ titleEn: "Session 1: Introduction", titleHi: "सत्र 1: प्रस्तावना", length: "30 mins", videoUrl: "" }]);
     setShowLmsModal(true);
   };
 
@@ -957,37 +971,82 @@ export default function AdminDashboardPage() {
     setLmsTitleHi(c.title?.hi || "");
     setLmsDescEn(c.desc?.en || "");
     setLmsDescHi(c.desc?.hi || "");
+    setLmsInstructor(c.instructor || "ISKCON NVCC Scholars");
     setLmsLevel(c.level || "Beginner");
     setLmsDuration(c.duration || "4 Hours");
-    setLmsLessons(c.lessons || "6 Lessons");
+    setLmsLessons(c.lessons || (c.modules ? `${c.modules.length} Lessons` : "6 Lessons"));
+    setLmsTiming(c.timing || "Every Sunday: 10:00 AM – 11:30 AM IST");
+    setLmsStartDate(c.startDate || "Immediate Access");
+    setLmsMode(c.mode || "Online & Offline (Hybrid)");
+    setLmsVenue(c.venue || "ISKCON Mandir");
+    setLmsRoomNumber(c.roomNumber || "Room 108");
+    setLmsIsPaid(Boolean(c.isPaid));
     setLmsPrice(c.price || "Free Access");
-    setLmsImage(c.image || "bhakti-vaibhava");
+    setLmsImage(c.thumbnail || c.image || "bhakti-vaibhava");
     setLmsWhatsappUrl(c.whatsappGroupUrl || "https://chat.whatsapp.com/SelfRealizationLMS");
-    setLmsModules(c.modules ? c.modules.map((m: any) => ({
-      titleEn: m.title?.en || m.titleEn || "",
-      titleHi: m.title?.hi || m.titleHi || "",
-      length: m.length || "30 mins"
-    })) : []);
+    setLmsModules(
+      c.modules && c.modules.length > 0
+        ? c.modules.map((m: any) => ({
+            titleEn: m.title?.en || m.titleEn || "",
+            titleHi: m.title?.hi || m.titleHi || "",
+            length: m.length || "30 mins",
+            videoUrl: m.videoUrl || ""
+          }))
+        : [{ titleEn: "Session 1: Introduction", titleHi: "सत्र 1: प्रस्तावना", length: "30 mins", videoUrl: "" }]
+    );
     setShowLmsModal(true);
+  };
+
+  const handleAddLmsModule = () => {
+    const nextIdx = lmsModules.length + 1;
+    const updated = [
+      ...lmsModules,
+      { titleEn: `Session ${nextIdx}: `, titleHi: `सत्र ${nextIdx}: `, length: "30 mins", videoUrl: "" }
+    ];
+    setLmsModules(updated);
+    setLmsLessons(`${updated.length} ${updated.length === 1 ? "Lesson" : "Lessons"}`);
+  };
+
+  const handleUpdateLmsModule = (idx: number, field: "titleEn" | "titleHi" | "length" | "videoUrl", value: string) => {
+    setLmsModules(prev => prev.map((m, i) => (i === idx ? { ...m, [field]: value } : m)));
+  };
+
+  const handleRemoveLmsModule = (idx: number) => {
+    const updated = lmsModules.filter((_, i) => i !== idx);
+    setLmsModules(updated);
+    setLmsLessons(`${updated.length} ${updated.length === 1 ? "Lesson" : "Lessons"}`);
   };
 
   const handleSaveLmsCourse = async () => {
     if (!lmsTitleEn.trim()) return;
+    const resolvedImage = resolveImageUrlByTag(lmsImage) || lmsImage;
+    const validModules = lmsModules
+      .filter(m => m.titleEn.trim() || m.titleHi.trim())
+      .map(m => ({
+        title: { en: m.titleEn.trim() || m.titleHi.trim(), hi: m.titleHi.trim() || m.titleEn.trim() },
+        length: m.length.trim() || "30 mins",
+        videoUrl: (m.videoUrl || "").trim()
+      }));
+
     const courseObj = {
       id: editingLmsId || `lms-${Date.now()}`,
-      title: { en: lmsTitleEn, hi: lmsTitleHi || lmsTitleEn },
-      desc: { en: lmsDescEn, hi: lmsDescHi || lmsDescEn },
+      title: { en: lmsTitleEn.trim(), hi: lmsTitleHi.trim() || lmsTitleEn.trim() },
+      desc: { en: lmsDescEn.trim(), hi: lmsDescHi.trim() || lmsDescEn.trim() },
+      instructor: lmsInstructor.trim() || "ISKCON NVCC Scholars",
       level: lmsLevel,
-      duration: lmsDuration,
-      lessons: lmsLessons,
-      price: lmsPrice,
-      isPaid: lmsPrice.toLowerCase().includes("free") ? false : true,
-      image: lmsImage,
-      whatsappGroupUrl: lmsWhatsappUrl,
-      modules: lmsModules.map(m => ({
-        title: { en: m.titleEn, hi: m.titleHi || m.titleEn },
-        length: m.length
-      }))
+      duration: lmsDuration.trim() || "4 Hours",
+      lessons: lmsLessons.trim() || `${validModules.length || 1} Lessons`,
+      timing: lmsTiming.trim() || "Every Sunday: 10:00 AM – 11:30 AM IST",
+      startDate: lmsStartDate.trim() || "Immediate Access",
+      mode: lmsMode.trim() || "Online & Offline (Hybrid)",
+      venue: lmsVenue.trim() || "ISKCON Mandir",
+      roomNumber: lmsRoomNumber.trim() || "Room 108",
+      isPaid: lmsIsPaid,
+      price: lmsIsPaid ? (lmsPrice.trim() || "₹499") : "Free Access",
+      image: resolvedImage,
+      thumbnail: resolvedImage,
+      whatsappGroupUrl: lmsWhatsappUrl.trim(),
+      modules: validModules
     };
 
     let updated: any[] = [];
@@ -1730,13 +1789,27 @@ export default function AdminDashboardPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {lmsCoursesList.map((course) => (
                     <div key={course.id} className="p-5 rounded-2xl border border-amber-200/80 bg-stone-50/60 space-y-3 flex flex-col justify-between">
-                      <div className="space-y-1.5">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">
-                          {course.level} • {course.duration}
-                        </span>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">
+                            {course.level || "Beginner"} • {course.duration || "4 Hours"}
+                          </span>
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-md ${course.isPaid ? "bg-amber-600 text-white" : "bg-emerald-600 text-white"}`}>
+                            {course.isPaid ? (course.price || "Paid") : "Free Access"}
+                          </span>
+                        </div>
                         <h3 className="text-sm font-bold text-gray-900 leading-snug">{course.title?.en}</h3>
                         <p className="text-xs text-gray-600 line-clamp-2">{course.desc?.en}</p>
-                        <p className="text-[11px] text-amber-900 font-semibold">{course.modules?.length || 0} Syllabus Modules</p>
+                        <div className="text-[11px] text-gray-700 space-y-0.5 pt-1">
+                          {course.instructor && <p><span className="font-bold">Speaker:</span> {course.instructor}</p>}
+                          {course.timing && <p><span className="font-bold">Timing:</span> {course.timing}</p>}
+                          {(course.venue || course.roomNumber) && (
+                            <p><span className="font-bold">Venue:</span> {course.venue || "ISKCON Mandir"}{course.roomNumber ? `, ${course.roomNumber}` : ""}</p>
+                          )}
+                          <p className="text-amber-900 font-semibold pt-0.5">
+                            {course.modules?.length || 0} Curriculum Sessions • {course.mode || "Online & Offline (Hybrid)"}
+                          </p>
+                        </div>
                       </div>
                       <div className="flex items-center gap-2 pt-2 border-t border-gray-200">
                         <button
@@ -4431,7 +4504,7 @@ export default function AdminDashboardPage() {
           ========================================================================= */}
       {showLmsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm animate-fade-in overflow-y-auto">
-          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-xl w-full max-h-[92dvh] sm:max-h-[88vh] flex flex-col border-2 border-amber-400 shadow-2xl relative my-auto overflow-hidden">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-2xl w-full max-h-[92dvh] sm:max-h-[90vh] flex flex-col border-2 border-amber-400 shadow-2xl relative my-auto overflow-hidden">
             
             {/* Sticky Pinned Header */}
             <div className="p-4 sm:p-6 pb-3 sm:pb-4 border-b border-gray-100 flex items-center justify-between shrink-0 bg-white">
@@ -4451,6 +4524,7 @@ export default function AdminDashboardPage() {
             {/* Scrollable Modal Content */}
             <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
 
+            {/* Title EN & HI */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">Course Title (English) *</label>
@@ -4474,7 +4548,18 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {/* Instructor, Level, Duration, Lessons */}
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-gray-700 mb-1">Instructor / Speaker</label>
+                <input
+                  type="text"
+                  value={lmsInstructor}
+                  onChange={(e) => setLmsInstructor(e.target.value)}
+                  placeholder="e.g. ISKCON NVCC Scholars"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                />
+              </div>
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">Difficulty Level</label>
                 <select
@@ -4497,8 +4582,68 @@ export default function AdminDashboardPage() {
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
                 />
               </div>
+            </div>
+
+            {/* Timings, Start Schedule & Mode */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Lesson Count</label>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Class Timing</label>
+                <input
+                  type="text"
+                  value={lmsTiming}
+                  onChange={(e) => setLmsTiming(e.target.value)}
+                  placeholder="e.g. Every Sunday: 10:00 AM – 11:30 AM IST"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Start Date / Access</label>
+                <input
+                  type="text"
+                  value={lmsStartDate}
+                  onChange={(e) => setLmsStartDate(e.target.value)}
+                  placeholder="e.g. Immediate Access / Dec 17"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Attendance Mode</label>
+                <select
+                  value={lmsMode}
+                  onChange={(e) => setLmsMode(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-white"
+                >
+                  <option value="Online & Offline (Hybrid)">Online & Offline (Hybrid)</option>
+                  <option value="Online Only (Self-Paced)">Online Only (Self-Paced)</option>
+                  <option value="Offline Only">Offline Only</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Venue, Room Number & Lesson Count */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Conducting Venue</label>
+                <input
+                  type="text"
+                  value={lmsVenue}
+                  onChange={(e) => setLmsVenue(e.target.value)}
+                  placeholder="e.g. ISKCON Mandir"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Room Number Details</label>
+                <input
+                  type="text"
+                  value={lmsRoomNumber}
+                  onChange={(e) => setLmsRoomNumber(e.target.value)}
+                  placeholder="e.g. Room 108"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Lesson Count Label</label>
                 <input
                   type="text"
                   value={lmsLessons}
@@ -4509,24 +4654,162 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Description (English)</label>
-              <textarea
-                rows={3}
-                value={lmsDescEn}
-                onChange={(e) => setLmsDescEn(e.target.value)}
-                placeholder="Course summary and learning outcomes..."
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
-              />
+            {/* Pricing Access */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-amber-50/60 border border-amber-200/80">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Pricing Access</label>
+                <div className="flex items-center gap-4 pt-1">
+                  <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
+                    <input
+                      type="radio"
+                      name="lmsPricing"
+                      checked={!lmsIsPaid}
+                      onChange={() => {
+                        setLmsIsPaid(false);
+                        setLmsPrice("Free Access");
+                      }}
+                    />
+                    <span>Free Access</span>
+                  </label>
+                  <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
+                    <input
+                      type="radio"
+                      name="lmsPricing"
+                      checked={lmsIsPaid}
+                      onChange={() => {
+                        setLmsIsPaid(true);
+                        if (lmsPrice === "Free Access") setLmsPrice("₹499");
+                      }}
+                    />
+                    <span>Paid Course</span>
+                  </label>
+                </div>
+              </div>
+              {lmsIsPaid && (
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Fee Amount</label>
+                  <input
+                    type="text"
+                    value={lmsPrice}
+                    onChange={(e) => setLmsPrice(e.target.value)}
+                    placeholder="e.g. ₹499"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-white"
+                  />
+                </div>
+              )}
             </div>
 
+            {/* Descriptions EN & HI */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Description (English)</label>
+                <textarea
+                  rows={2}
+                  value={lmsDescEn}
+                  onChange={(e) => setLmsDescEn(e.target.value)}
+                  placeholder="Course summary and learning outcomes..."
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Description (Hindi)</label>
+                <textarea
+                  rows={2}
+                  value={lmsDescHi}
+                  onChange={(e) => setLmsDescHi(e.target.value)}
+                  placeholder="पाठ्यक्रम का संक्षिप्त विवरण..."
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* CURRICULUM / SYLLABUS MODULES BUILDER */}
+            <div className="p-3.5 rounded-2xl border border-amber-300 bg-amber-50/40 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-black text-amber-950 uppercase tracking-wider flex items-center gap-1.5">
+                    <BookOpen className="w-4 h-4 text-amber-600" />
+                    <span>Course Curriculum & Sessions ({lmsModules.length})</span>
+                  </h4>
+                  <p className="text-[11px] text-gray-500">Add modules/sessions with duration and optional YouTube video URL.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAddLmsModule}
+                  className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1 shadow-xs shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Session</span>
+                </button>
+              </div>
+
+              {lmsModules.length === 0 ? (
+                <p className="text-xs text-gray-500 text-center py-3 bg-white rounded-xl border border-dashed border-amber-300">
+                  No curriculum sessions added yet. Click &quot;Add Session&quot; above.
+                </p>
+              ) : (
+                <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                  {lmsModules.map((mod, idx) => (
+                    <div key={idx} className="p-3 rounded-xl bg-white border border-amber-200 space-y-2 shadow-2xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-black text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">
+                          Session {idx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveLmsModule(idx)}
+                          className="p-1 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                          title="Remove session"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={mod.titleEn}
+                          onChange={(e) => handleUpdateLmsModule(idx, "titleEn", e.target.value)}
+                          placeholder="Session Title (English)"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs"
+                        />
+                        <input
+                          type="text"
+                          value={mod.titleHi}
+                          onChange={(e) => handleUpdateLmsModule(idx, "titleHi", e.target.value)}
+                          placeholder="Session Title (Hindi)"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs"
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input
+                          type="text"
+                          value={mod.length}
+                          onChange={(e) => handleUpdateLmsModule(idx, "length", e.target.value)}
+                          placeholder="Duration (e.g. 30 mins)"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs"
+                        />
+                        <input
+                          type="text"
+                          value={mod.videoUrl || ""}
+                          onChange={(e) => handleUpdateLmsModule(idx, "videoUrl", e.target.value)}
+                          placeholder="YouTube Video URL (optional)"
+                          className="sm:col-span-2 w-full px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Thumbnail & WhatsApp */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">LMS Thumbnail Image (Tag or URL)</label>
                 <div className="flex items-center gap-2">
                   <select
                     value={lmsImage}
-                    onChange={(e) => setLmsImage(e.target.value)}
+                    onChange={(e) => setLmsImage(resolveImageUrlByTag(e.target.value))}
                     className="px-2.5 py-2 rounded-xl border border-gray-200 text-xs bg-white font-mono"
                   >
                     {imageAssets.map((asset) => (
@@ -4539,7 +4822,7 @@ export default function AdminDashboardPage() {
                     type="text"
                     value={lmsImage}
                     onChange={(e) => setLmsImage(e.target.value)}
-                    placeholder="e.g. bhakti-vaibhava"
+                    placeholder="e.g. bhakti-vaibhava or https://..."
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
                   />
                 </div>
