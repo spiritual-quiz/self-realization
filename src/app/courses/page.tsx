@@ -19,11 +19,11 @@ import {
   MessageCircle
 } from "lucide-react";
 import LotusAccent from "@/components/devotional/LotusAccent";
-import ClassRegistrationModal, { ClassItem } from "@/components/common/ClassRegistrationModal";
 import { db } from "@/lib/firebase/client";
-import { collection, getDocs, query, limit, onSnapshot } from "firebase/firestore";
+import { collection, query, limit, onSnapshot } from "firebase/firestore";
 import { subscribeToCatalogSync, getDeletedCourseIds } from "@/lib/catalogSync";
 import { resolveImageUrlByTag } from "@/lib/imageLibrary";
+import { fetchEnrollmentsByEmail, LMSEnrollmentRecord } from "@/lib/lmsEnrollments";
 
 // Zero hardcoded courses: 100% database-driven from Firestore
 const DEFAULT_COURSES: any[] = [];
@@ -48,7 +48,19 @@ export default function CoursesCataloguePage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<"all" | "free" | "paid">("all");
   const [expandedCourse, setExpandedCourse] = useState<string | null>(null);
-  const [enrollingCourse, setEnrollingCourse] = useState<ClassItem | null>(null);
+  const [studentEnrollments, setStudentEnrollments] = useState<LMSEnrollmentRecord[]>([]);
+
+  useEffect(() => {
+    try {
+      const sessionRaw = localStorage.getItem("sr_student_session");
+      if (sessionRaw) {
+        const parsed = JSON.parse(sessionRaw);
+        if (parsed?.email) {
+          fetchEnrollmentsByEmail(parsed.email).then(setStudentEnrollments);
+        }
+      }
+    } catch (e) {}
+  }, []);
 
   useEffect(() => {
     let unsubSnapshot: (() => void) | null = null;
@@ -293,31 +305,39 @@ export default function CoursesCataloguePage() {
                 </div>
               </div>
 
-              {/* 3. Action Buttons Row: Enroll Now (Opens registration modal with WhatsApp join link) & Syllabus Toggle */}
+              {/* 3. Action Buttons Row: Enroll Now (Navigates to LMS Signup/Registration page) & Syllabus Toggle */}
               <div className="p-5 sm:p-6 pt-0 space-y-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEnrollingCourse({
-                      id: c.id,
-                      title: typeof c.title === "object" ? c.title : { en: c.title, hi: c.title },
-                      description: typeof c.desc === "object" ? c.desc : { en: c.desc || "", hi: c.desc || "" },
-                      image: resolveImageUrlByTag(c.thumbnail || c.image) || c.thumbnail || c.image,
-                      isPaid: !!c.isPaid,
-                      price: c.price,
-                      date: c.duration || "4 Hours",
-                      time: c.lessons || (c.modules ? `${c.modules.length} Lessons` : "Self-Paced"),
-                      mode: "Self-Paced E-Learning",
-                      whatsappGroupUrl: c.whatsappGroupUrl || "https://chat.whatsapp.com/SelfRealizationGita",
-                      instructor: c.instructor || "ISKCON NVCC Scholars",
-                      hours: c.duration || "4 Hours"
-                    });
-                  }}
-                  className="w-full py-2.5 px-4 rounded-xl text-sm font-black text-sky-900 bg-gradient-to-r from-sky-50 to-blue-50 border-2 border-sky-400 hover:from-emerald-600 hover:to-teal-600 hover:text-white hover:border-emerald-600 hover:shadow-lg hover:shadow-emerald-600/30 transition-all duration-300 transform hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer text-center"
-                >
-                  <span>Enroll Now</span>
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                </button>
+                {(() => {
+                  const enrollment = studentEnrollments.find((e) => e.courseId === c.id);
+                  if (enrollment?.status === "approved") {
+                    return (
+                      <Link
+                        href={`/courses/${c.id}`}
+                        className="w-full py-2.5 px-4 rounded-xl text-sm font-black text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-md transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer text-center"
+                      >
+                        <PlayCircle className="w-4 h-4" />
+                        <span>{language === "hi" ? "अध्ययन शुरू करें ▶" : "Start / Continue Course"}</span>
+                      </Link>
+                    );
+                  }
+                  if (enrollment?.status === "pending") {
+                    return (
+                      <div className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black text-amber-900 bg-amber-100 border-2 border-amber-300 flex items-center justify-center gap-2 text-center">
+                        <Clock className="w-4 h-4 text-amber-700" />
+                        <span>{language === "hi" ? "एडमिन स्वीकृति प्रतीक्षित..." : "Pending Admin Approval"}</span>
+                      </div>
+                    );
+                  }
+                  return (
+                    <Link
+                      href={`/courses/register?courseId=${c.id}`}
+                      className="w-full py-2.5 px-4 rounded-xl text-sm font-black text-sky-900 bg-gradient-to-r from-sky-50 to-blue-50 border-2 border-sky-400 hover:from-emerald-600 hover:to-teal-600 hover:text-white hover:border-emerald-600 hover:shadow-lg hover:shadow-emerald-600/30 transition-all duration-300 transform hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer text-center"
+                    >
+                      <span>{language === "hi" ? "नामांकन करें (Enroll Now)" : "Enroll Now"}</span>
+                      <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                    </Link>
+                  );
+                })()}
 
                 <button
                   type="button"
@@ -359,11 +379,6 @@ export default function CoursesCataloguePage() {
       </div>
       )}
 
-      {/* Course Enrollment Modal */}
-      <ClassRegistrationModal
-        classItem={enrollingCourse}
-        onClose={() => setEnrollingCourse(null)}
-      />
     </div>
   );
 }

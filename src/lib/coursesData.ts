@@ -1,4 +1,5 @@
 import { resolveImageUrlByTag } from "./imageLibrary";
+import { ParsedQuizQuestion } from "./csvQuizHelper";
 
 function toYoutubeEmbedUrl(url?: string): string {
   const fallback = "https://www.youtube-nocookie.com/embed/fDcfkZ5y6oA";
@@ -20,6 +21,7 @@ export interface CourseLesson {
   summary: { en: string; hi: string };
   keyTakeaways: { en: string[]; hi: string[] };
   verseRef?: string;
+  quizQuestions?: ParsedQuizQuestion[];
 }
 
 export interface CourseQuizQuestion {
@@ -73,7 +75,8 @@ export function getCourseById(id: string): LMSCourse | undefined {
               en: ["Understand the distinction between material body and eternal soul.", "Learn practical devotion in daily work and life."],
               hi: ["शरीर और शाश्वत आत्मा के वास्तविक अंतर को समझें।", "दैनिक जीवन में व्यावहारिक भक्ति का अभ्यास करें।"]
             },
-            verseRef: "Bhagavad-gītā"
+            verseRef: "Bhagavad-gītā",
+            quizQuestions: Array.isArray(m.quizQuestions) ? m.quizQuestions : []
           })) : [
             {
               id: `${match.id}-lesson-1`,

@@ -20,8 +20,10 @@ import {
   User
 } from "lucide-react";
 import LotusAccent from "@/components/devotional/LotusAccent";
-import { db } from "@/lib/firebase/client";
+import { auth, db } from "@/lib/firebase/client";
+import { signInWithEmailAndPassword, sendPasswordResetEmail } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
+import { fetchEnrollmentsByEmail } from "@/lib/lmsEnrollments";
 
 function UnifiedLoginContent() {
   const router = useRouter();
@@ -113,38 +115,68 @@ function UnifiedLoginContent() {
       }
     }
 
-    // 2. STUDENT CREDENTIALS FLOW
-    // If student credential is given, student dashboard will open
-    let studentName = inputUser.split("@")[0].replace(/[._-]/g, " ").replace(/\b\w/g, l => l.toUpperCase());
-    
-    // Check local registrations for matching name
+    // 2. STUDENT CREDENTIALS FLOW (Firebase Auth + Admin Course Approval Check)
     try {
-      const cachedRegs = localStorage.getItem("sr_class_registrations");
-      if (cachedRegs) {
-        const list = JSON.parse(cachedRegs);
-        const match = list.find((r: any) => 
-          (r.email && r.email.toLowerCase() === inputUser) ||
-          (r.whatsapp && r.whatsapp === inputUser)
+      const cred = await signInWithEmailAndPassword(auth, inputUser, inputPass);
+      const enrollments = await fetchEnrollmentsByEmail(inputUser);
+
+      if (enrollments.length === 0) {
+        setError(
+          language === "hi"
+            ? "इस ईमेल के लिए कोई LMS पाठ्यक्रम पंजीकरण नहीं मिला। कृपया पहले E-Learning पृष्ठ से पाठ्यक्रम में नामांकन करें।"
+            : "No LMS course registration found for this account. Please enroll in an E-Learning course first."
         );
-        if (match?.name) {
-          studentName = match.name;
-        }
+        setLoading(false);
+        return;
       }
-    } catch (e) {}
 
-    const studentSession = {
-      email: inputUser.includes("@") ? inputUser : `${inputUser}@student.selfrealization.org`,
-      studentId: inputUser,
-      name: studentName,
-      loggedInAt: new Date().toISOString()
-    };
+      const approvedEnrollment = enrollments.find((e) => e.status === "approved");
+      if (!approvedEnrollment) {
+        const pendingEnrollment = enrollments.find((e) => e.status === "pending");
+        if (pendingEnrollment) {
+          setError(
+            language === "hi"
+              ? `⏳ एडमिन स्वीकृति प्रतीक्षित: "${pendingEnrollment.courseTitle}" के लिए आपका पंजीकरण अभी एडमिन द्वारा अनुमोदित नहीं हुआ है। अनुमोदन के बाद ही आप अध्ययन शुरू कर सकते हैं।`
+              : `⏳ Pending Admin Approval: Your registration for "${pendingEnrollment.courseTitle}" is awaiting Admin approval. You will be able to log in and start the course once approved.`
+          );
+        } else {
+          setError(
+            language === "hi"
+              ? "आपका पाठ्यक्रम पंजीकरण अस्वीकृत कर दिया गया है। कृपया एडमिन से संपर्क करें।"
+              : "Your course registration was not approved. Please contact the Administrator."
+          );
+        }
+        setLoading(false);
+        return;
+      }
 
-    localStorage.setItem("sr_student_session", JSON.stringify(studentSession));
+      const studentSession = {
+        uid: cred.user.uid,
+        email: inputUser,
+        studentId: inputUser,
+        name: approvedEnrollment.name || cred.user.displayName || inputUser.split("@")[0],
+        approvedCourseId: approvedEnrollment.courseId,
+        approvedCourseIds: enrollments.filter((e) => e.status === "approved").map((e) => e.courseId),
+        loggedInAt: new Date().toISOString(),
+      };
 
-    // Open Student Dashboard
-    setTimeout(() => {
+      localStorage.setItem("sr_student_session", JSON.stringify(studentSession));
       router.push("/student/dashboard");
-    }, 400);
+    } catch (authErr: any) {
+      const code = authErr?.code || "";
+      if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+        setError(
+          language === "hi"
+            ? "अमान्य ईमेल या पासवर्ड। यदि आप पासवर्ड भूल गए हैं, तो नीचे 'Forgot Password?' पर क्लिक करें।"
+            : "Invalid email or password. If you forgot your password, please click 'Forgot Password?' below."
+        );
+      } else if (code === "auth/invalid-email") {
+        setError("Please enter a valid registered email address.");
+      } else {
+        setError(authErr?.message || "Unable to sign in. Please verify your email and password.");
+      }
+      setLoading(false);
+    }
   };
 
   // Forgot password handler
@@ -152,13 +184,40 @@ function UnifiedLoginContent() {
     e.preventDefault();
     if (!forgotEmail) return;
 
+    const targetEmail = forgotEmail.trim().toLowerCase();
+    const adminEmails = ["madhavcarandas@gmail.com", "admin@selfrealization.org"];
+
     setForgotLoading(true);
     setForgotError(null);
     setForgotSuccess(null);
+    setDirectResetUrl(null);
+
+    // For Students: use Firebase Authentication's built-in password reset email
+    if (!adminEmails.includes(targetEmail)) {
+      try {
+        await sendPasswordResetEmail(auth, targetEmail);
+        setForgotSuccess(
+          language === "hi"
+            ? `✅ पासवर्ड रीसेट लिंक आपके ईमेल (${targetEmail}) पर भेज दिया गया है! कृपया अपना इनबॉक्स (या स्पैम फ़ोल्डर) जांचें और नया पासवर्ड सेट करें।`
+            : `✅ Password reset link has been sent to ${targetEmail}! Please check your email inbox (and Spam folder if needed) and follow the link to set your new password.`
+        );
+      } catch (err: any) {
+        if (err?.code === "auth/user-not-found") {
+          setForgotError("No student account found with this email address. Please register for an LMS course first.");
+        } else if (err?.code === "auth/invalid-email") {
+          setForgotError("Please enter a valid email address.");
+        } else {
+          setForgotError(err?.message || "Could not send password reset email.");
+        }
+      } finally {
+        setForgotLoading(false);
+      }
+      return;
+    }
 
     const resetToken = "rst_" + Math.random().toString(36).substring(2, 9) + "_" + Date.now();
     const origin = typeof window !== "undefined" ? window.location.origin : "https://selfrealization-platform.vercel.app";
-    const resetUrl = `${origin}/login?mode=reset&token=${resetToken}&email=${encodeURIComponent(forgotEmail.trim().toLowerCase())}`;
+    const resetUrl = `${origin}/login?mode=reset&token=${resetToken}&email=${encodeURIComponent(targetEmail)}`;
     setDirectResetUrl(resetUrl);
 
     try {
@@ -168,7 +227,7 @@ function UnifiedLoginContent() {
         body: JSON.stringify({
           type: "password_reset",
           details: {
-            email: forgotEmail.trim().toLowerCase(),
+            email: targetEmail,
             resetUrl,
             token: resetToken
           }
@@ -187,7 +246,7 @@ function UnifiedLoginContent() {
             _template: "box",
             _captcha: "false",
             "SECURITY NOTICE": "Password Reset Request for SelfRealization Portal",
-            "ACCOUNT": forgotEmail.trim().toLowerCase(),
+            "ACCOUNT": targetEmail,
             "PASSWORD RESET LINK": resetUrl,
             "INSTRUCTIONS": "Click the link above to set your new password."
           })

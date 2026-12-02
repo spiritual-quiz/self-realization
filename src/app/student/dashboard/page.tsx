@@ -18,12 +18,20 @@ import {
 } from "lucide-react";
 import LotusAccent from "@/components/devotional/LotusAccent";
 import { LMS_COURSES } from "@/lib/coursesData";
+import { db } from "@/lib/firebase/client";
+import { collection, getDocs, limit, query } from "firebase/firestore";
+import {
+  fetchEnrollmentsByEmail,
+  fetchCourseProgress,
+  LMSEnrollmentRecord,
+} from "@/lib/lmsEnrollments";
 
 export default function StudentDashboardPage() {
   const { language } = useLanguage();
   const router = useRouter();
   const [studentSession, setStudentSession] = useState<{ name: string; email: string } | null>(null);
   const [enrolledCourses, setEnrolledCourses] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const sessionStr = localStorage.getItem("sr_student_session");
@@ -31,44 +39,83 @@ export default function StudentDashboardPage() {
       router.push("/login");
       return;
     }
+
+    let parsedSession: { name: string; email: string } | null = null;
     try {
-      const parsed = JSON.parse(sessionStr);
-      setStudentSession(parsed);
+      parsedSession = JSON.parse(sessionStr);
+      setStudentSession(parsedSession);
     } catch (e) {
       router.push("/login");
+      return;
     }
 
-    // Load custom courses or defaults
-    const deletedList: string[] = JSON.parse(localStorage.getItem("sr_deleted_courses") || "[]");
-    let availableCourses = LMS_COURSES.filter(c => !deletedList.includes(c.id));
+    if (!parsedSession?.email) {
+      router.push("/login");
+      return;
+    }
 
-    const customC = localStorage.getItem("sr_custom_courses") || localStorage.getItem("sr_lms_courses");
-    if (customC) {
+    async function loadStudentDashboard(email: string) {
+      setLoading(true);
       try {
-        const parsedCustom: any[] = JSON.parse(customC);
-        const filtered = parsedCustom.filter(c => !deletedList.includes(c.id));
-        if (filtered.length > 0) {
-          availableCourses = filtered;
+        const enrollments: LMSEnrollmentRecord[] = await fetchEnrollmentsByEmail(email);
+
+        // Fetch courses from Firestore first, fallback to localStorage
+        let availableCourses: any[] = [];
+        const deletedList: string[] = JSON.parse(localStorage.getItem("sr_deleted_courses") || "[]");
+        try {
+          const snap = await getDocs(query(collection(db, "courses"), limit(50)));
+          snap.forEach((d) => {
+            if (!deletedList.includes(d.id)) availableCourses.push({ id: d.id, ...d.data() });
+          });
+        } catch (e) {}
+
+        if (availableCourses.length === 0) {
+          const customC = localStorage.getItem("sr_custom_courses") || localStorage.getItem("sr_lms_courses");
+          if (customC) {
+            try {
+              const parsedCustom: any[] = JSON.parse(customC);
+              availableCourses = parsedCustom.filter((c) => !deletedList.includes(c.id));
+            } catch (e) {}
+          } else {
+            availableCourses = LMS_COURSES.filter((c) => !deletedList.includes(c.id));
+          }
         }
-      } catch (e) {}
+
+        // Only display courses this student registered for (approved / pending / rejected)
+        const enriched: any[] = [];
+        for (const enr of enrollments) {
+          const matchedCourse = availableCourses.find((c) => c.id === enr.courseId) || {
+            id: enr.courseId,
+            title: { en: enr.courseTitle, hi: enr.courseTitle },
+            desc: { en: "", hi: "" },
+            price: "Free Access",
+            duration: "Self-Paced",
+          };
+          const progress = await fetchCourseProgress(email, enr.courseId);
+          const totalLessons = matchedCourse.lessons
+            ? matchedCourse.lessons.length
+            : matchedCourse.modules
+            ? matchedCourse.modules.length
+            : 1;
+          const passedCount = progress.passedSessionIds.length;
+          const percent = totalLessons > 0 ? Math.min(100, Math.round((passedCount / totalLessons) * 100)) : 0;
+
+          enriched.push({
+            ...matchedCourse,
+            enrollmentStatus: enr.status,
+            completedCount: passedCount,
+            totalLessons,
+            progressPercent: percent,
+          });
+        }
+
+        setEnrolledCourses(enriched);
+      } finally {
+        setLoading(false);
+      }
     }
 
-    // Attach student progress per course
-    const enriched = availableCourses.map((c: any) => {
-      const savedProgress = localStorage.getItem(`sr_progress_${c.id}`);
-      const completed: string[] = savedProgress ? JSON.parse(savedProgress) : [];
-      const totalLessons = c.lessons ? c.lessons.length : (c.modules ? c.modules.length : 6);
-      const percent = totalLessons > 0 ? Math.round((completed.length / totalLessons) * 100) : 0;
-
-      return {
-        ...c,
-        completedCount: completed.length,
-        totalLessons,
-        progressPercent: percent
-      };
-    });
-
-    setEnrolledCourses(enriched);
+    loadStudentDashboard(parsedSession.email);
   }, [router]);
 
   const handleLogout = () => {
@@ -134,6 +181,26 @@ export default function StudentDashboardPage() {
           </span>
         </div>
 
+        {loading ? (
+          <div className="bg-white rounded-3xl p-10 border border-slate-200 text-center text-sm font-bold text-slate-600">
+            Loading your approved course...
+          </div>
+        ) : enrolledCourses.length === 0 ? (
+          <div className="bg-white rounded-3xl p-10 border border-slate-200 text-center space-y-4">
+            <p className="text-sm font-bold text-slate-700">
+              {language === "hi"
+                ? "आपने अभी तक किसी ई-लर्निंग पाठ्यक्रम में नामांकन नहीं किया है।"
+                : "You have not enrolled in an E-Learning LMS course yet."}
+            </p>
+            <Link
+              href="/courses"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-black hover:bg-emerald-700"
+            >
+              <span>Browse E-Learning Courses</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {enrolledCourses.map((c) => (
             <div
@@ -142,8 +209,20 @@ export default function StudentDashboardPage() {
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-                    {c.price || "Free Access"}
+                  <span
+                    className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                      c.enrollmentStatus === "approved"
+                        ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                        : c.enrollmentStatus === "rejected"
+                        ? "bg-rose-100 text-rose-800 border-rose-300"
+                        : "bg-amber-100 text-amber-900 border-amber-300"
+                    }`}
+                  >
+                    {c.enrollmentStatus === "approved"
+                      ? "✅ Approved"
+                      : c.enrollmentStatus === "rejected"
+                      ? "❌ Declined"
+                      : "⏳ Pending Approval"}
                   </span>
                   <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
                     <Clock className="w-3.5 h-3.5 text-emerald-600" />
@@ -172,24 +251,33 @@ export default function StudentDashboardPage() {
                     />
                   </div>
                   <p className="text-[10px] text-slate-500">
-                    {c.completedCount} of {c.totalLessons} {language === "hi" ? "सत्र पूर्ण" : "Lessons Completed"}
+                    {c.completedCount} of {c.totalLessons} {language === "hi" ? "सत्र उत्तीर्ण (70%+)" : "Sessions Passed (70%+)"}
                   </p>
                 </div>
               </div>
 
               {/* Action Button */}
               <div className="pt-3 border-t border-slate-100">
-                <Link
-                  href={`/courses/${c.id}`}
-                  className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <PlayCircle className="w-4 h-4 text-emerald-200" />
-                  <span>{c.progressPercent > 0 ? (language === "hi" ? "अध्ययन जारी रखें ▶" : "Resume Learning ▶") : (language === "hi" ? "प्रारंभ करें ▶" : "Start Course ▶")}</span>
-                </Link>
+                {c.enrollmentStatus === "approved" ? (
+                  <Link
+                    href={`/courses/${c.id}`}
+                    className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <PlayCircle className="w-4 h-4 text-emerald-200" />
+                    <span>{c.progressPercent > 0 ? (language === "hi" ? "अध्ययन जारी रखें ▶" : "Resume Learning ▶") : (language === "hi" ? "प्रारंभ करें ▶" : "Start Course ▶")}</span>
+                  </Link>
+                ) : (
+                  <div className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 text-center">
+                    {c.enrollmentStatus === "rejected"
+                      ? "Access Not Approved"
+                      : "Waiting for Admin Approval"}
+                  </div>
+                )}
               </div>
             </div>
           ))}
         </div>
+        )}
       </div>
 
     </div>

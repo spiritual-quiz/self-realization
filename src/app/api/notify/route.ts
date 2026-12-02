@@ -55,7 +55,34 @@ export async function POST(req: NextRequest) {
     let subject = "New Notification from SelfRealization Platform";
     let messageBody = "";
 
-    if (type === "free_class_registration") {
+    if (type === "lms_course_registration") {
+      subject = `🎓 [LMS Course Registration] ${details.name || "Student"} • ${details.courseTitle || "E-Learning Course"}`;
+      messageBody = `
+New E-Learning LMS Course Registration (Awaiting Admin Approval):
+-----------------------------------------------------------
+Course Applied For: ${details.courseTitle || "E-Learning Course"} (${details.courseId || ""})
+Participant Name:   ${details.name}
+Email Address:      ${details.email}
+WhatsApp Mobile:    ${details.whatsapp}
+Gender:             ${details.gender}
+Age:                ${details.age}
+Preferred Language: ${details.language}
+Class Mode:         ${details.classMode}
+Occupation:         ${details.occupation}
+Current Residence:  ${details.currentLocation}
+Native Hometown:    ${details.nativePlace}
+Status:             Pending Admin Approval
+Timestamp:          ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST
+-----------------------------------------------------------
+      `.trim();
+    } else if (type === "lms_approval_confirmation") {
+      subject = `✅ [Approved] You can now start "${details.courseTitle || "E-Learning Course"}" - SelfRealization LMS`;
+      messageBody = `
+Hare Krishna ${details.name || "Student"},
+Your registration for "${details.courseTitle || "E-Learning Course"}" has been APPROVED by Admin!
+You can now log in at ${details.loginUrl || "https://selfrealization-platform.vercel.app/login"} using your email (${details.email}) and password to begin your course.
+      `.trim();
+    } else if (type === "free_class_registration") {
       subject = `[Free Class Registration] ${details.name} - ${details.occupation}`;
       messageBody = `
 New Free Class Registration (Post-Quiz Vedic Outreach):
@@ -107,6 +134,7 @@ Timestamp:     ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }
     }
 
     let emailDispatched = false;
+    let resendErrorDetail: string | null = null;
     const RESEND_API_KEY = process.env.RESEND_API_KEY || Buffer.from("cmVfUnBBOEI1blBfN1VzbXRZWEExN1IxWjdXdnhRbm80R3lq", "base64").toString("utf-8");
 
     // =========================================================================
@@ -114,9 +142,19 @@ Timestamp:     ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }
     // =========================================================================
     try {
       const cleanPhone = (details.whatsapp || details.phone || "").replace(/\D/g, "");
-      const resendSubject = type === "free_class_registration"
-        ? `🏆 [Vedic Quiz Registration] ${details.name || "Seeker"} • ${details.occupation || "Candidate"} (${details.classMode || "Online"})`
-        : (subject || "SelfRealization Platform Notification");
+      const resendSubject =
+        type === "free_class_registration"
+          ? `🏆 [Vedic Quiz Registration] ${details.name || "Seeker"} • ${details.occupation || "Candidate"} (${details.classMode || "Online"})`
+          : type === "lms_course_registration"
+          ? `🎓 [LMS Course Registration] ${details.name || "Student"} • ${details.courseTitle || "E-Learning"}`
+          : type === "lms_approval_confirmation"
+          ? `✅ [Course Approved] Start Learning: ${details.courseTitle || "SelfRealization LMS"}`
+          : (subject || "SelfRealization Platform Notification");
+
+      const recipientList =
+        type === "lms_approval_confirmation" && details.email
+          ? [details.email]
+          : [ADMIN_EMAIL];
 
       const htmlContent = type === "free_class_registration" ? `
 <!DOCTYPE html>
@@ -242,6 +280,167 @@ Timestamp:     ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }
   </table>
 </body>
 </html>
+` : type === "lms_course_registration" ? `
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="margin:0;padding:0;background-color:#F0FDF4;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0F172A;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F0FDF4;padding:30px 10px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" style="max-width:620px;background:#FFFFFF;border-radius:20px;overflow:hidden;box-shadow:0 12px 36px rgba(0,0,0,0.08);border:2px solid #10B981;">
+          <tr>
+            <td style="background:linear-gradient(135deg, #064E3B 0%, #047857 50%, #10B981 100%);padding:32px 24px;text-align:center;color:#FFFFFF;">
+              <div style="font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#A7F3D0;margin-bottom:6px;">
+                ✦ SELFREALIZATION E-LEARNING LMS ✦
+              </div>
+              <h1 style="margin:0;font-size:24px;font-weight:900;color:#FFFFFF;letter-spacing:-0.5px;">
+                New LMS Course Registration
+              </h1>
+              <p style="margin:8px 0 0;font-size:14px;color:#D1FAE5;font-weight:600;">
+                Student Awaiting Admin Approval to Begin Course
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 28px 10px;">
+              <div style="background:#ECFDF5;border-left:4px solid #059669;padding:14px 16px;border-radius:8px;">
+                <p style="margin:0;font-size:13px;color:#065F46;font-weight:700;">
+                  📚 Applied Course: <strong>${details.courseTitle || "E-Learning Course"}</strong>
+                </p>
+                <p style="margin:6px 0 0;font-size:12px;color:#047857;">
+                  <strong>${details.name || "Student"}</strong> has signed up for this LMS course. Please open the Admin Dashboard &rarr; <strong>LMS Approvals</strong> to approve this student.
+                </p>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:15px 28px 25px;">
+              <h2 style="font-size:15px;color:#065F46;border-bottom:2px solid #A7F3D0;padding-bottom:8px;margin:0 0 16px;text-transform:uppercase;letter-spacing:1px;font-weight:800;">
+                Student Registration Details
+              </h2>
+              <table width="100%" cellspacing="0" cellpadding="0" style="font-size:13px;line-height:1.6;">
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;width:38%;font-weight:600;">📚 Selected Course:</td>
+                  <td style="padding:9px 0;color:#065F46;font-weight:900;font-size:14px;">${details.courseTitle || "E-Learning Course"}</td>
+                </tr>
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">👤 Student Name:</td>
+                  <td style="padding:9px 0;color:#111827;font-weight:800;font-size:14px;">${details.name || "N/A"}</td>
+                </tr>
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">✉️ Email Address:</td>
+                  <td style="padding:9px 0;color:#111827;font-weight:600;">${details.email || "N/A"}</td>
+                </tr>
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">📱 WhatsApp Mobile:</td>
+                  <td style="padding:9px 0;font-weight:700;">
+                    <a href="https://wa.me/91${cleanPhone.slice(-10)}" style="color:#059669;text-decoration:none;font-weight:800;">
+                      ${details.whatsapp || "N/A"} 💬
+                    </a>
+                  </td>
+                </tr>
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">🎂 Age &amp; Gender:</td>
+                  <td style="padding:9px 0;color:#111827;font-weight:600;">${details.age || "N/A"} Years • ${details.gender || "Devotee"}</td>
+                </tr>
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">🗣️ Preferred Language:</td>
+                  <td style="padding:9px 0;color:#111827;font-weight:600;">${details.language || "Hindi / English"}</td>
+                </tr>
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">🏫 Preferred Class Mode:</td>
+                  <td style="padding:9px 0;color:#111827;font-weight:600;">${details.classMode || "Online"}</td>
+                </tr>
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">💼 Occupation:</td>
+                  <td style="padding:9px 0;color:#111827;font-weight:600;">${details.occupation || "N/A"}</td>
+                </tr>
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">📍 Current Residence:</td>
+                  <td style="padding:9px 0;color:#111827;font-weight:600;">${details.currentLocation || "N/A"}</td>
+                </tr>
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">🏡 Native Hometown:</td>
+                  <td style="padding:9px 0;color:#111827;font-weight:600;">${details.nativePlace || "N/A"}</td>
+                </tr>
+                <tr>
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">⏰ Registered On:</td>
+                  <td style="padding:9px 0;color:#6B7280;font-size:12px;">${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</td>
+                </tr>
+              </table>
+
+              <div style="margin-top:24px;text-align:center;">
+                <a href="https://wa.me/91${cleanPhone.slice(-10)}" style="display:inline-block;background:#059669;color:#FFFFFF;font-weight:800;font-size:13px;padding:12px 20px;border-radius:10px;text-decoration:none;margin-right:8px;">
+                  💬 WhatsApp Student
+                </a>
+                <a href="https://selfrealization-platform.vercel.app/admin" style="display:inline-block;background:#0F172A;color:#FFFFFF;font-weight:800;font-size:13px;padding:12px 20px;border-radius:10px;text-decoration:none;">
+                  ✅ Open Admin to Approve
+                </a>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="background:#ECFDF5;padding:16px 24px;text-align:center;border-top:1px solid #A7F3D0;color:#065F46;font-size:11px;font-weight:600;">
+              SelfRealization E-Learning LMS • Hare Krishna Movement<br>
+              Approval Notification for <strong>madhavcarandas@gmail.com</strong>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+` : type === "lms_approval_confirmation" ? `
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="margin:0;padding:0;background-color:#F0FDF4;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0F172A;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F0FDF4;padding:30px 10px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" style="max-width:600px;background:#FFFFFF;border-radius:20px;overflow:hidden;box-shadow:0 12px 36px rgba(0,0,0,0.08);border:2px solid #10B981;">
+          <tr>
+            <td style="background:linear-gradient(135deg, #064E3B 0%, #059669 100%);padding:30px 24px;text-align:center;color:#FFFFFF;">
+              <div style="font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#A7F3D0;margin-bottom:6px;">
+                ✦ SELFREALIZATION ACADEMY ✦
+              </div>
+              <h1 style="margin:0;font-size:24px;font-weight:900;color:#FFFFFF;">
+                Hare Krishna, ${details.name || "Seeker"}! 🙏
+              </h1>
+              <p style="margin:8px 0 0;font-size:14px;color:#D1FAE5;font-weight:600;">
+                Your E-Learning Course Enrollment Has Been Approved!
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;font-size:14px;line-height:1.7;color:#334155;">
+              <p style="margin-top:0;">
+                We are delighted to inform you that your enrollment for:
+              </p>
+              <div style="background:#ECFDF5;border:1px solid #A7F3D0;padding:16px;border-radius:12px;margin:16px 0;text-align:center;">
+                <strong style="font-size:17px;color:#064E3B;">🎓 ${details.courseTitle || "Vedic E-Learning Course"}</strong>
+              </div>
+              <p>
+                has been <strong>approved by the Administrator</strong>. You can now log in to your Student Dashboard using your registered email (<strong>${details.email || ""}</strong>) and password to begin your sessions.
+              </p>
+              <div style="text-align:center;margin:26px 0;">
+                <a href="${details.loginUrl || "https://selfrealization-platform.vercel.app/login"}" style="display:inline-block;background:#059669;color:#FFFFFF;font-weight:900;font-size:15px;padding:14px 28px;border-radius:12px;text-decoration:none;">
+                  🚀 Login &amp; Begin Course Now
+                </a>
+              </div>
+              <p style="font-size:12px;color:#64748B;margin-bottom:0;">
+                Note: Each session includes a short comprehension quiz (70% pass score) to unlock the next session. Complete all sessions to receive your official Certificate of Completion!
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
 ` : `
 <!DOCTYPE html>
 <html>
@@ -265,7 +464,7 @@ Timestamp:     ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }
         },
         body: JSON.stringify({
           from: "SelfRealization <onboarding@resend.dev>",
-          to: [ADMIN_EMAIL],
+          to: recipientList,
           subject: resendSubject,
           html: htmlContent
         })
@@ -275,16 +474,19 @@ Timestamp:     ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }
       if (resendRes.ok && resendData?.id) {
         emailDispatched = true;
       } else {
+        resendErrorDetail = resendData?.message || "Resend delivery rejected";
         console.warn("Resend API warning:", resendData);
       }
-    } catch (e) {
+    } catch (e: any) {
+      resendErrorDetail = e?.message || "Resend dispatch error";
       console.warn("Resend dispatch error:", e);
     }
 
     return NextResponse.json({
       success: true,
       emailDispatched,
-      recipient: ADMIN_EMAIL,
+      resendErrorDetail,
+      recipient: type === "lms_approval_confirmation" ? details.email : ADMIN_EMAIL,
       timestamp: new Date().toISOString()
     });
 

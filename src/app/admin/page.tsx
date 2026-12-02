@@ -43,8 +43,15 @@ import {
   Search,
   Filter,
   Phone,
-  CalendarDays
+  CalendarDays,
+  ShieldCheck
 } from "lucide-react";
+import {
+  fetchAllLMSEnrollments,
+  updateLMSEnrollmentStatus,
+  deleteLMSEnrollment,
+  LMSEnrollmentRecord,
+} from "@/lib/lmsEnrollments";
 import { 
   AudioTrack, 
   DEFAULT_BG_MUSIC, 
@@ -84,12 +91,12 @@ export default function AdminDashboardPage() {
   
   // Left Sidebar Tabs strictly matching user requests (Persisted across page refreshes)
   const [activeTab, setActiveTab] = useState<
-    "overview" | "courses" | "ongoing-courses" | "quizzes" | "media-library" | "classes" | "inquiries" | "quiz-attendees"
+    "overview" | "courses" | "lms-approvals" | "ongoing-courses" | "quizzes" | "media-library" | "classes" | "inquiries" | "quiz-attendees"
   >(() => {
     if (typeof window !== "undefined") {
       const urlParams = new URLSearchParams(window.location.search);
       const tabFromUrl = urlParams.get("tab");
-      const validTabs = ["overview", "courses", "ongoing-courses", "quizzes", "media-library", "classes", "inquiries", "quiz-attendees"];
+      const validTabs = ["overview", "courses", "lms-approvals", "ongoing-courses", "quizzes", "media-library", "classes", "inquiries", "quiz-attendees"];
       if (tabFromUrl && validTabs.includes(tabFromUrl)) return tabFromUrl as any;
       const savedTab = localStorage.getItem("sr_admin_active_tab");
       if (savedTab && validTabs.includes(savedTab)) return savedTab as any;
@@ -99,7 +106,7 @@ export default function AdminDashboardPage() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   // Tab Selection Handler (Saves active tab to localStorage, syncs URL, and scrolls to top of page)
-  const handleSelectTab = (tab: "overview" | "courses" | "ongoing-courses" | "quizzes" | "media-library" | "classes" | "inquiries" | "quiz-attendees") => {
+  const handleSelectTab = (tab: "overview" | "courses" | "lms-approvals" | "ongoing-courses" | "quizzes" | "media-library" | "classes" | "inquiries" | "quiz-attendees") => {
     setActiveTab(tab);
     setMobileSidebarOpen(false);
     if (typeof window !== "undefined") {
@@ -355,9 +362,30 @@ export default function AdminDashboardPage() {
   const [lmsPrice, setLmsPrice] = useState("Free Access");
   const [lmsImage, setLmsImage] = useState("bhakti-vaibhava");
   const [lmsWhatsappUrl, setLmsWhatsappUrl] = useState("https://chat.whatsapp.com/SelfRealizationLMS");
-  const [lmsModules, setLmsModules] = useState<{ titleEn: string; titleHi: string; length: string; videoUrl?: string }[]>([
-    { titleEn: "Introduction & Overview", titleHi: "प्रस्तावना एवं परिचय", length: "30 mins", videoUrl: "" }
+  const [lmsModules, setLmsModules] = useState<
+    {
+      titleEn: string;
+      titleHi: string;
+      length: string;
+      videoUrl?: string;
+      quizQuestions?: ParsedQuizQuestion[];
+      quizError?: string;
+      showQuizPreview?: boolean;
+    }[]
+  >([
+    { titleEn: "Introduction & Overview", titleHi: "प्रस्तावना एवं परिचय", length: "30 mins", videoUrl: "", quizQuestions: [] }
   ]);
+
+  // LMS Student Enrollments & Approvals State
+  const [lmsEnrollments, setLmsEnrollments] = useState<LMSEnrollmentRecord[]>([]);
+  const [lmsApprovalFilter, setLmsApprovalFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
+  const [lmsApprovalNotice, setLmsApprovalNotice] = useState<{
+    name: string;
+    email: string;
+    whatsapp: string;
+    courseTitle: string;
+    emailSent: boolean;
+  } | null>(null);
 
   // Normal / Ongoing Course Modal State (Requirement 4)
   const [showOngoingModal, setShowOngoingModal] = useState(false);
@@ -681,6 +709,11 @@ export default function AdminDashboardPage() {
 
       // 5. Fetch Ongoing Courses / Live Classes (Requirement 4)
       try {
+        const enrollments = await fetchAllLMSEnrollments();
+        setLmsEnrollments(enrollments);
+      } catch (e) {}
+
+      try {
         const classSnap = await getDocs(collection(db, "classes"));
         if (!classSnap.empty) {
           const list: any[] = [];
@@ -951,7 +984,15 @@ export default function AdminDashboardPage() {
     setLmsPrice("Free Access");
     setLmsImage("bhakti-vaibhava");
     setLmsWhatsappUrl("https://chat.whatsapp.com/SelfRealizationLMS");
-    setLmsModules([{ titleEn: "Session 1: Introduction", titleHi: "सत्र 1: प्रस्तावना", length: "30 mins", videoUrl: "" }]);
+    setLmsModules([
+      {
+        titleEn: "Session 1: Introduction",
+        titleHi: "सत्र 1: प्रस्तावना",
+        length: "30 mins",
+        videoUrl: "",
+        quizQuestions: []
+      }
+    ]);
     setShowLmsModal(true);
   };
 
@@ -975,9 +1016,20 @@ export default function AdminDashboardPage() {
             titleEn: m.title?.en || m.titleEn || "",
             titleHi: m.title?.hi || m.titleHi || "",
             length: m.length || "30 mins",
-            videoUrl: m.videoUrl || ""
+            videoUrl: m.videoUrl || "",
+            quizQuestions: Array.isArray(m.quizQuestions) ? m.quizQuestions : [],
+            quizError: "",
+            showQuizPreview: false,
           }))
-        : [{ titleEn: "Session 1: Introduction", titleHi: "सत्र 1: प्रस्तावना", length: "30 mins", videoUrl: "" }]
+        : [
+            {
+              titleEn: "Session 1: Introduction",
+              titleHi: "सत्र 1: प्रस्तावना",
+              length: "30 mins",
+              videoUrl: "",
+              quizQuestions: []
+            }
+          ]
     );
     setShowLmsModal(true);
   };
@@ -986,7 +1038,13 @@ export default function AdminDashboardPage() {
     const nextIdx = lmsModules.length + 1;
     const updated = [
       ...lmsModules,
-      { titleEn: `Session ${nextIdx}: `, titleHi: `सत्र ${nextIdx}: `, length: "30 mins", videoUrl: "" }
+      {
+        titleEn: `Session ${nextIdx}: `,
+        titleHi: `सत्र ${nextIdx}: `,
+        length: "30 mins",
+        videoUrl: "",
+        quizQuestions: []
+      }
     ];
     setLmsModules(updated);
     setLmsLessons(`${updated.length} ${updated.length === 1 ? "Lesson" : "Lessons"}`);
@@ -994,6 +1052,36 @@ export default function AdminDashboardPage() {
 
   const handleUpdateLmsModule = (idx: number, field: "titleEn" | "titleHi" | "length" | "videoUrl", value: string) => {
     setLmsModules(prev => prev.map((m, i) => (i === idx ? { ...m, [field]: value } : m)));
+  };
+
+  const handleUploadSessionCsv = (idx: number, file: File) => {
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const content = (event.target?.result as string) || "";
+      const parsed = parseCSVToQuestions(content);
+      setLmsModules((prev) =>
+        prev.map((m, i) =>
+          i === idx
+            ? parsed.error
+              ? { ...m, quizError: parsed.error }
+              : { ...m, quizQuestions: parsed.questions, quizError: "", showQuizPreview: true }
+            : m
+        )
+      );
+    };
+    reader.readAsText(file);
+  };
+
+  const handleClearSessionQuiz = (idx: number) => {
+    setLmsModules((prev) =>
+      prev.map((m, i) => (i === idx ? { ...m, quizQuestions: [], quizError: "", showQuizPreview: false } : m))
+    );
+  };
+
+  const handleToggleSessionQuizPreview = (idx: number) => {
+    setLmsModules((prev) =>
+      prev.map((m, i) => (i === idx ? { ...m, showQuizPreview: !m.showQuizPreview } : m))
+    );
   };
 
   const handleRemoveLmsModule = (idx: number) => {
@@ -1010,7 +1098,8 @@ export default function AdminDashboardPage() {
       .map(m => ({
         title: { en: m.titleEn.trim() || m.titleHi.trim(), hi: m.titleHi.trim() || m.titleEn.trim() },
         length: m.length.trim() || "30 mins",
-        videoUrl: (m.videoUrl || "").trim()
+        videoUrl: (m.videoUrl || "").trim(),
+        quizQuestions: Array.isArray(m.quizQuestions) ? m.quizQuestions : [],
       }));
 
     const courseObj = {
@@ -1062,6 +1151,53 @@ export default function AdminDashboardPage() {
     } catch (e) {
       console.warn("Could not delete LMS course from Firestore:", e);
     }
+  };
+
+  // --- LMS STUDENT ENROLLMENT APPROVAL HANDLERS ---
+  const handleApproveLMSEnrollment = async (rec: LMSEnrollmentRecord) => {
+    await updateLMSEnrollmentStatus(rec.id, "approved");
+    setLmsEnrollments((prev) =>
+      prev.map((e) => (e.id === rec.id ? { ...e, status: "approved", approvedAt: new Date().toISOString() } : e))
+    );
+
+    let emailSent = false;
+    try {
+      const origin = typeof window !== "undefined" ? window.location.origin : "https://selfrealization-platform.vercel.app";
+      const res = await fetch("/api/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "lms_approval_confirmation",
+          details: {
+            name: rec.name,
+            email: rec.email,
+            courseTitle: rec.courseTitle,
+            loginUrl: `${origin}/login`,
+          },
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      emailSent = Boolean(json?.emailDispatched);
+    } catch (e) {}
+
+    setLmsApprovalNotice({
+      name: rec.name,
+      email: rec.email,
+      whatsapp: rec.whatsapp,
+      courseTitle: rec.courseTitle,
+      emailSent,
+    });
+  };
+
+  const handleRejectLMSEnrollment = async (rec: LMSEnrollmentRecord) => {
+    await updateLMSEnrollmentStatus(rec.id, "rejected");
+    setLmsEnrollments((prev) => prev.map((e) => (e.id === rec.id ? { ...e, status: "rejected" } : e)));
+  };
+
+  const handleDeleteLMSEnrollment = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this LMS enrollment record?")) return;
+    await deleteLMSEnrollment(id);
+    setLmsEnrollments((prev) => prev.filter((e) => e.id !== id));
   };
 
   // --- ONGOING COURSES HANDLERS (Requirement 4) ---
@@ -1510,6 +1646,7 @@ export default function AdminDashboardPage() {
   const sidebarNavItems = [
     { id: "overview", label: "Console Overview", icon: BarChart3, count: null },
     { id: "courses", label: "Manage Course LMS", icon: GraduationCap, count: lmsCoursesList.length },
+    { id: "lms-approvals", label: "LMS Approvals", icon: ShieldCheck, count: lmsEnrollments.filter((e) => e.status === "pending").length },
     { id: "ongoing-courses", label: "Courses & Live Classes", icon: BookOpen, count: ongoingCoursesList.length },
     { id: "quizzes", label: "Quizzes & Audio", icon: Award, count: customQuizzes.length },
     { id: "media-library", label: "🎵 Media & Asset Library", icon: Music, count: bgTracks.length + correctSounds.length + wrongSounds.length + imageAssets.length },
@@ -1630,6 +1767,7 @@ export default function AdminDashboardPage() {
               <h1 className="text-xl sm:text-2xl font-black text-gray-900 capitalize flex items-center gap-2">
                 {activeTab === "overview" && "📊 Console Overview"}
                 {activeTab === "courses" && "🎓 Manage Course LMS"}
+                {activeTab === "lms-approvals" && "✅ LMS Student Approvals"}
                 {activeTab === "ongoing-courses" && "📅 Manage Ongoing Courses & Live Classes"}
                 {activeTab === "quizzes" && "🏆 Vedic Quizzes & Audio Settings"}
                 {activeTab === "media-library" && "🎵 Central Media & Devotional Asset Library"}
@@ -1823,6 +1961,195 @@ export default function AdminDashboardPage() {
                     </div>
                   )})}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================================
+              TAB 2B: LMS STUDENT ENROLLMENTS & APPROVALS
+              ========================================================================= */}
+          {activeTab === "lms-approvals" && (
+            <div className="space-y-6">
+              {lmsApprovalNotice && (
+                <div className="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-black text-emerald-950 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      <span>Approved: {lmsApprovalNotice.name} for &quot;{lmsApprovalNotice.courseTitle}&quot;</span>
+                    </h3>
+                    <p className="text-xs text-emerald-800">
+                      {lmsApprovalNotice.emailSent
+                        ? `Confirmation email dispatched via Resend to ${lmsApprovalNotice.email}.`
+                        : `Course access unlocked immediately on Student Login! You can also notify ${lmsApprovalNotice.name} directly via WhatsApp or Email:`}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {lmsApprovalNotice.whatsapp && (
+                      <a
+                        href={`https://wa.me/91${lmsApprovalNotice.whatsapp.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
+                          `Hare Krishna ${lmsApprovalNotice.name}! Your LMS registration for "${lmsApprovalNotice.courseTitle}" is approved. Please log in at ${typeof window !== "undefined" ? window.location.origin : "https://selfrealization-platform.vercel.app"}/login with your email (${lmsApprovalNotice.email}) and password to begin your course.`
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs"
+                      >
+                        💬 Notify on WhatsApp
+                      </a>
+                    )}
+                    <a
+                      href={`mailto:${lmsApprovalNotice.email}?subject=${encodeURIComponent(`Approved: ${lmsApprovalNotice.courseTitle} - SelfRealization LMS`)}&body=${encodeURIComponent(
+                        `Hare Krishna ${lmsApprovalNotice.name},\n\nYour LMS registration for "${lmsApprovalNotice.courseTitle}" has been approved! Log in at ${typeof window !== "undefined" ? window.location.origin : "https://selfrealization-platform.vercel.app"}/login using your registered email and password to start learning.\n\nHare Krishna!`
+                      )}`}
+                      className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs"
+                    >
+                      ✉️ Send Email Notice
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setLmsApprovalNotice(null)}
+                      className="p-1.5 rounded-lg text-gray-500 hover:bg-white cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-amber-200 shadow-sm space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-100">
+                  <div>
+                    <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                      <ShieldCheck className="w-5 h-5 text-emerald-600" />
+                      <span>LMS Student Registrations &amp; Course Approvals</span>
+                    </h2>
+                    <p className="text-xs text-gray-500">
+                      Students cannot start an LMS course until you approve their individual registration here.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(["all", "pending", "approved", "rejected"] as const).map((st) => {
+                      const cnt =
+                        st === "all"
+                          ? lmsEnrollments.length
+                          : lmsEnrollments.filter((e) => e.status === st).length;
+                      return (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => setLmsApprovalFilter(st)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize cursor-pointer border transition-all ${
+                            lmsApprovalFilter === st
+                              ? "bg-amber-600 text-white border-amber-600 shadow-xs"
+                              : "bg-stone-50 text-gray-700 border-gray-200 hover:bg-amber-50"
+                          }`}
+                        >
+                          {st} ({cnt})
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {lmsEnrollments.filter((e) => lmsApprovalFilter === "all" || e.status === lmsApprovalFilter).length === 0 ? (
+                  <p className="text-xs text-gray-500 italic p-5 bg-amber-50/50 rounded-2xl text-center">
+                    No {lmsApprovalFilter === "all" ? "" : lmsApprovalFilter} LMS student registrations found.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {lmsEnrollments
+                      .filter((e) => lmsApprovalFilter === "all" || e.status === lmsApprovalFilter)
+                      .map((rec) => {
+                        const cleanWa = (rec.whatsapp || "").replace(/\D/g, "");
+                        return (
+                          <div
+                            key={rec.id}
+                            className="p-5 rounded-2xl border border-amber-200/80 bg-gradient-to-br from-white to-amber-50/30 space-y-3 shadow-xs"
+                          >
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-amber-100">
+                              <div className="space-y-0.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-black text-base text-gray-900">{rec.name}</span>
+                                  <span
+                                    className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${
+                                      rec.status === "approved"
+                                        ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                                        : rec.status === "rejected"
+                                        ? "bg-rose-100 text-rose-800 border border-rose-300"
+                                        : "bg-amber-100 text-amber-900 border border-amber-300 animate-pulse"
+                                    }`}
+                                  >
+                                    {rec.status === "pending"
+                                      ? "⏳ Pending Approval"
+                                      : rec.status === "approved"
+                                      ? "✅ Approved"
+                                      : "❌ Rejected"}
+                                  </span>
+                                </div>
+                                <p className="text-xs font-bold text-emerald-800">
+                                  📚 Course: {rec.courseTitle}
+                                </p>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                {rec.status !== "approved" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleApproveLMSEnrollment(rec)}
+                                    className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1 cursor-pointer shadow-xs"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                    <span>Approve</span>
+                                  </button>
+                                )}
+                                {rec.status !== "rejected" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRejectLMSEnrollment(rec)}
+                                    className="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold cursor-pointer"
+                                  >
+                                    {rec.status === "approved" ? "Revoke Access" : "Reject"}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteLMSEnrollment(rec.id)}
+                                  className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer"
+                                  title="Delete Record"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs text-gray-700">
+                              <p><strong>✉️ Email:</strong> {rec.email}</p>
+                              <p>
+                                <strong>📱 WhatsApp:</strong>{" "}
+                                <a
+                                  href={`https://wa.me/91${cleanWa.slice(-10)}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-emerald-700 font-bold underline"
+                                >
+                                  {rec.whatsapp}
+                                </a>
+                              </p>
+                              <p><strong>🎂 Age &amp; Gender:</strong> {rec.age} yrs • {rec.gender}</p>
+                              <p><strong>🗣️ Language:</strong> {rec.language}</p>
+                              <p><strong>🏫 Mode:</strong> {rec.classMode}</p>
+                              <p><strong>💼 Occupation:</strong> {rec.occupation}</p>
+                              <p><strong>📍 Staying:</strong> {rec.currentLocation}</p>
+                              <p><strong>🏡 Native Place:</strong> {rec.nativePlace}</p>
+                              <p className="text-gray-500">
+                                <strong>⏰ Applied:</strong> {rec.createdAt ? new Date(rec.createdAt).toLocaleString("en-IN") : "N/A"}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -4682,9 +5009,9 @@ export default function AdminDashboardPage() {
                   No curriculum sessions added yet. Click &quot;Add Session&quot; above.
                 </p>
               ) : (
-                <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
                   {lmsModules.map((mod, idx) => (
-                    <div key={idx} className="p-3 rounded-xl bg-white border border-amber-200 space-y-2 shadow-2xs">
+                    <div key={idx} className="p-3 rounded-xl bg-white border border-amber-200 space-y-2.5 shadow-2xs">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-black text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">
                           Session {idx + 1}
@@ -4729,6 +5056,88 @@ export default function AdminDashboardPage() {
                           placeholder="YouTube Video URL (optional)"
                           className="sm:col-span-2 w-full px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs"
                         />
+                      </div>
+
+                      {/* Per-Session CSV Bulk Quiz Upload */}
+                      <div className="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-emerald-950 flex items-center gap-1.5">
+                            <HelpCircle className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>
+                              Session {idx + 1} Quiz:{" "}
+                              <strong className="text-emerald-700">
+                                {mod.quizQuestions?.length || 0} Questions
+                              </strong>{" "}
+                              (70% Pass Required)
+                            </span>
+                          </span>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => downloadSampleCsvTemplate(`session_${idx + 1}_quiz_sample.csv`)}
+                              className="px-2 py-1 rounded-lg bg-white hover:bg-amber-50 border border-amber-300 text-[10px] font-bold text-amber-900 flex items-center gap-1 cursor-pointer"
+                            >
+                              <Download className="w-3 h-3" />
+                              <span>Sample CSV</span>
+                            </button>
+
+                            <label className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer shadow-2xs">
+                              <Upload className="w-3 h-3" />
+                              <span>Upload Quiz CSV</span>
+                              <input
+                                type="file"
+                                accept=".csv,.txt"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) handleUploadSessionCsv(idx, f);
+                                  e.target.value = "";
+                                }}
+                              />
+                            </label>
+
+                            {(mod.quizQuestions?.length || 0) > 0 && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleSessionQuizPreview(idx)}
+                                  className="px-2 py-1 rounded-lg bg-white border border-gray-300 text-[10px] font-bold text-gray-700 hover:bg-gray-50 cursor-pointer"
+                                >
+                                  {mod.showQuizPreview ? "Hide" : "Preview"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleClearSessionQuiz(idx)}
+                                  className="px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[10px] font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                                >
+                                  Clear
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        {mod.quizError && (
+                          <p className="text-[11px] font-bold text-rose-700 bg-rose-50 px-2 py-1 rounded border border-rose-200">
+                            ⚠️ {mod.quizError}
+                          </p>
+                        )}
+
+                        {mod.showQuizPreview && (mod.quizQuestions?.length || 0) > 0 && (
+                          <div className="max-h-36 overflow-y-auto space-y-1.5 bg-white p-2 rounded-lg border border-emerald-200">
+                            {(mod.quizQuestions || []).map((qq, qIdx) => (
+                              <div key={qIdx} className="text-[11px] border-b last:border-b-0 border-gray-100 pb-1">
+                                <p className="font-bold text-gray-800">
+                                  {qIdx + 1}. {qq.question.en || qq.question.hi}
+                                </p>
+                                <p className="text-[10px] text-emerald-700 font-semibold">
+                                  Correct: {qq.correctAnswer} • {qq.options[qq.correctAnswer]?.en}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
