@@ -25,6 +25,7 @@ export interface LMSEnrollmentRecord {
   nativePlace: string;
   courseId: string;
   courseTitle: string;
+  courseLanguage?: string;
   whatsappGroupUrl?: string;
   status: "pending" | "approved" | "rejected";
   createdAt: string;

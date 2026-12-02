@@ -97,8 +97,8 @@ export const translations = {
       connect: "Connect With Us",
       addressTitle: "Temple Location",
       addressText: "ISKCON New Vedic Cultural Centre (NVCC), Katraj-Kondhwa Bypass, Pune, Maharashtra 411048",
-      phone: "+91 800-SELF-REALIZATION",
-      email: "contact@selfrealization.org",
+      phone: "+91-9130542150",
+      email: "madhavcarandas@gmail.com",
       copyright: "SelfRealization. All rights reserved. Dedicated to Śrīla Prabhupāda."
     },
     langModal: {
@@ -207,8 +207,8 @@ export const translations = {
       connect: "हमसे संपर्क करें",
       addressTitle: "मंदिर का पता",
       addressText: "इस्कॉन न्यू वैदिक कल्चरल सेंटर (NVCC), कातरज-कोंढवा बाईपास, पुणे, महाराष्ट्र 411048",
-      phone: "+91 800-SELF-REALIZATION",
-      email: "contact@selfrealization.org",
+      phone: "+91-9130542150",
+      email: "madhavcarandas@gmail.com",
       copyright: "SelfRealization. सर्वाधिकार सुरक्षित। श्रील प्रभुपाद को समर्पित।"
     },
     langModal: {

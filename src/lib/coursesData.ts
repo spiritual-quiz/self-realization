@@ -33,6 +33,7 @@ export interface CourseQuizQuestion {
 
 export interface LMSCourse {
   id: string;
+  courseLanguage?: string;
   title: { en: string; hi: string };
   desc: { en: string; hi: string };
   level: "Beginner" | "Intermediate" | "Advanced";
@@ -91,6 +92,7 @@ export function getCourseById(id: string): LMSCourse | undefined {
 
           return {
             id: match.id,
+            courseLanguage: match.courseLanguage || "English",
             title: match.title,
             desc: match.desc || { en: "", hi: "" },
             level: match.level || "Beginner",

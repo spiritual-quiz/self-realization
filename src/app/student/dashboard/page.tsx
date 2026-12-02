@@ -26,6 +26,7 @@ import {
   fetchCourseProgress,
   LMSEnrollmentRecord,
 } from "@/lib/lmsEnrollments";
+import { getStoredLmsLanguages, fetchLmsLanguagesFromFirestore } from "@/lib/lmsLanguages";
 
 export default function StudentDashboardPage() {
   const { language } = useLanguage();
@@ -33,6 +34,8 @@ export default function StudentDashboardPage() {
   const [studentSession, setStudentSession] = useState<{ name: string; email: string } | null>(null);
   const [enrolledCourses, setEnrolledCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [lmsLanguages, setLmsLanguages] = useState<string[]>(() => getStoredLmsLanguages());
+  const [selectedCourseLang, setSelectedCourseLang] = useState<string>("English");
 
   useEffect(() => {
     const sessionStr = localStorage.getItem("sr_student_session");
@@ -59,6 +62,7 @@ export default function StudentDashboardPage() {
       setLoading(true);
       try {
         await fetchImageLibraryFromFirestore().catch(() => {});
+        fetchLmsLanguagesFromFirestore().then(setLmsLanguages).catch(() => {});
         const enrollments: LMSEnrollmentRecord[] = await fetchEnrollmentsByEmail(email);
 
         // Fetch courses from Firestore first, fallback to localStorage
@@ -88,6 +92,7 @@ export default function StudentDashboardPage() {
         for (const enr of enrollments) {
           const matchedCourse = availableCourses.find((c) => c.id === enr.courseId) || {
             id: enr.courseId,
+            courseLanguage: enr.courseLanguage || "English",
             title: { en: enr.courseTitle, hi: enr.courseTitle },
             desc: { en: "", hi: "" },
             price: "Free Access",
@@ -112,6 +117,9 @@ export default function StudentDashboardPage() {
         }
 
         setEnrolledCourses(enriched);
+        if (enriched.length > 0) {
+          setSelectedCourseLang(enriched[0].courseLanguage || "English");
+        }
       } finally {
         setLoading(false);
       }
@@ -173,26 +181,56 @@ export default function StudentDashboardPage() {
 
       {/* Enrolled Courses Progress Grid */}
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <h2 className="text-lg sm:text-xl font-black text-slate-900 flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-emerald-600" />
             <span>{language === "hi" ? "मेरे अध्ययनरत पाठ्यक्रम" : "My Enrolled Courses & Progress"}</span>
           </h2>
-          <span className="text-xs font-bold text-slate-500">
-            {enrolledCourses.length} {language === "hi" ? "पाठ्यक्रम" : "Courses Available"}
-          </span>
+
+          {/* Horizontal Language Filter Menu (English | Hindi | Custom) */}
+          <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-white border border-emerald-500/30 shadow-xs">
+            {lmsLanguages.map((langOpt) => {
+              const langCount = enrolledCourses.filter(
+                (c) => (c.courseLanguage || "English").toLowerCase() === langOpt.toLowerCase()
+              ).length;
+              const isSelected = selectedCourseLang.toLowerCase() === langOpt.toLowerCase();
+              return (
+                <button
+                  key={langOpt}
+                  type="button"
+                  onClick={() => setSelectedCourseLang(langOpt)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
+                    isSelected
+                      ? "bg-emerald-600 text-white shadow-sm"
+                      : "text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
+                  }`}
+                >
+                  <span>{langOpt}</span>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                      isSelected ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    {langCount}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {loading ? (
           <div className="bg-white rounded-3xl p-10 border border-slate-200 text-center text-sm font-bold text-slate-600">
             Loading your approved course...
           </div>
-        ) : enrolledCourses.length === 0 ? (
+        ) : enrolledCourses.filter((c) => (c.courseLanguage || "English").toLowerCase() === selectedCourseLang.toLowerCase()).length === 0 ? (
           <div className="bg-white rounded-3xl p-10 border border-slate-200 text-center space-y-4">
             <p className="text-sm font-bold text-slate-700">
-              {language === "hi"
-                ? "आपने अभी तक किसी ई-लर्निंग पाठ्यक्रम में नामांकन नहीं किया है।"
-                : "You have not enrolled in an E-Learning LMS course yet."}
+              {enrolledCourses.length === 0
+                ? (language === "hi"
+                    ? "आपने अभी तक किसी ई-लर्निंग पाठ्यक्रम में नामांकन नहीं किया है।"
+                    : "You have not enrolled in an E-Learning LMS course yet.")
+                : `No ${selectedCourseLang} course found in your enrollments.`}
             </p>
             <Link
               href="/courses"
@@ -204,7 +242,9 @@ export default function StudentDashboardPage() {
           </div>
         ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {enrolledCourses.map((c) => {
+          {enrolledCourses
+            .filter((c) => (c.courseLanguage || "English").toLowerCase() === selectedCourseLang.toLowerCase())
+            .map((c) => {
             const thumbUrl =
               resolveImageUrlByTag(c.thumbnail || c.image) ||
               c.thumbnail ||

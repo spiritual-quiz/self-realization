@@ -109,6 +109,7 @@ function normalizeRawCourseToLMS(raw: any): LMSCourse {
 
   return {
     id: raw.id,
+    courseLanguage: raw.courseLanguage || "English",
     title: raw.title || { en: "Course", hi: "पाठ्यक्रम" },
     desc: raw.desc || { en: "", hi: "" },
     level: raw.level || "Beginner",
@@ -897,7 +898,12 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
                     </div>
 
                     <div className="space-y-5">
-                      {sessionQuestions.map((q, qIdx) => {
+                      {(() => {
+                        const isHindiCourse = (course.courseLanguage || "English").toLowerCase() === "hindi";
+                        const pickText = (val?: { en?: string; hi?: string }) =>
+                          !val ? "" : isHindiCourse ? (val.hi || val.en || "") : (val.en || val.hi || "");
+
+                        return sessionQuestions.map((q, qIdx) => {
                         const selected = quizAnswers[qIdx];
                         const isCorrect = selected === q.correctAnswer;
 
@@ -912,22 +918,18 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
                                 : "bg-white border-amber-200/80 shadow-2xs"
                             }`}
                           >
-                            <div className="space-y-1 mb-3">
+                            <div className="mb-3">
                               <p className="font-bold text-sm text-gray-900">
-                                {qIdx + 1}. {q.question.hi}
+                                {qIdx + 1}. {pickText(q.question)}
                               </p>
-                              {q.question.en && q.question.en !== q.question.hi && (
-                                <p className="font-semibold text-xs sm:text-sm text-gray-700">
-                                  {q.question.en}
-                                </p>
-                              )}
                             </div>
 
                             <div className="space-y-2">
                               {(["A", "B", "C", "D"] as const).map((optKey) => {
                                 const isOptionSelected = selected === optKey;
                                 const optObj = q.options[optKey];
-                                if (!optObj?.en && !optObj?.hi) return null;
+                                const optText = pickText(optObj);
+                                if (!optText) return null;
 
                                 return (
                                   <label
@@ -956,19 +958,14 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
                                     />
                                     <div>
                                       <span className="font-black mr-1.5">{optKey}.</span>
-                                      <span>{optObj.hi}</span>
-                                      {optObj.en && optObj.en !== optObj.hi && (
-                                        <span className="block text-xs text-gray-600">
-                                          {optObj.en}
-                                        </span>
-                                      )}
+                                      <span>{optText}</span>
                                     </div>
                                   </label>
                                 );
                               })}
                             </div>
 
-                            {quizSubmitted && (q.explanation.hi || q.explanation.en) && (
+                            {quizSubmitted && pickText(q.explanation) && (
                               <div className="mt-3 pt-3 border-t border-gray-200/60 text-xs">
                                 <span
                                   className={`font-bold ${
@@ -976,17 +973,18 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
                                   }`}
                                 >
                                   {isCorrect
-                                    ? "✓ सही उत्तर / Correct!"
-                                    : `✗ गलत उत्तर / Incorrect (Correct: ${q.correctAnswer})`}
+                                    ? (isHindiCourse ? "✓ सही उत्तर!" : "✓ Correct!")
+                                    : (isHindiCourse ? `✗ गलत उत्तर (सही विकल्प: ${q.correctAnswer})` : `✗ Incorrect (Correct: ${q.correctAnswer})`)}
                                 </span>
                                 <p className="text-gray-700 mt-1">
-                                  {q.explanation[language] || q.explanation.en || q.explanation.hi}
+                                  {pickText(q.explanation)}
                                 </p>
                               </div>
                             )}
                           </div>
                         );
-                      })}
+                      });
+                      })()}
                     </div>
 
                     <div className="pt-4 border-t border-gray-100 space-y-4">

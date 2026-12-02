@@ -127,3 +127,157 @@ export function downloadSampleCsvTemplate(fileName = "sample_vedic_quiz_template
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
+// ============================================================================
+// SINGLE-LANGUAGE LMS SESSION QUIZ CSV FORMAT (English-only / Hindi-only / Custom)
+// ============================================================================
+
+export const SAMPLE_LMS_ENGLISH_CSV = `question,option_a,option_b,option_c,option_d,correct_answer,explanation,points
+"According to the Bhagavad-gita, what is the true nature of the soul?","Perishable and temporary","Eternal and indestructible","Just physical energy","A mental imagination","B","The soul is eternal, unchanging, and indestructible (Bhagavad-gita 2.20).",10
+"Who served as Arjuna's charioteer on the battlefield of Kuruksetra?","Lord Sri Krishna","Bhishma Pitamaha","Dronacharya","Yudhishthira","A","Lord Sri Krishna lovingly acted as Arjuna's charioteer and spiritual guide.",10
+"How many chapters are there in the Bhagavad-gita?","12 Chapters","16 Chapters","18 Chapters","24 Chapters","C","The Bhagavad-gita contains 18 sacred chapters spoken on the battlefield of Kuruksetra.",10
+"What is the topmost method of spiritual realization in Kali-yuga?","Severe forest austerities","Elaborate fire sacrifices","Chanting the Hare Krishna Maha-Mantra","Silent isolation","C","In the age of Kali, congregational chanting of the Holy Names is the prime process.",10
+"Which two means did Lord Krishna prescribe to control the restless mind?","Practice and Detachment","Wealth and Prestige","Fasting and Silence","Debate and Logic","A","By suitable practice (abhyasa) and detachment (vairagya), the mind can be controlled (BG 6.35).",10`;
+
+export const SAMPLE_LMS_HINDI_CSV = `question,option_a,option_b,option_c,option_d,correct_answer,explanation,points
+"श्रीमद्भगवद्गीता के अनुसार आत्मा का वास्तविक स्वरूप क्या है?","नश्वर और अस्थायी","अविनाशी और शाश्वत","केवल भौतिक ऊर्जा","एक मानसिक कल्पना","B","आत्मा अजर, अमर और शाश्वत है (भगवद्गीता अध्याय 2, श्लोक 20)।",10
+"कुरुक्षेत्र के युद्ध में अर्जुन के सारथी कौन थे?","भगवान श्रीकृष्ण","भीष्म पितामह","द्रोणाचार्य","युधिष्ठिर","A","भगवान श्रीकृष्ण स्वयं अर्जुन के सारथी और आध्यात्मिक मार्गदर्शक बने।",10
+"श्रीमद्भगवद्गीता में कुल कितने अध्याय हैं?","12 अध्याय","16 अध्याय","18 अध्याय","24 अध्याय","C","श्रीमद्भगवद्गीता में भगवान श्रीकृष्ण द्वारा कहे गए 18 पवित्र अध्याय हैं।",10
+"कलियुग में आत्म-साक्षात्कार का सर्वोत्तम साधन क्या है?","कठोर वन तपस्या","विशाल अग्नि यज्ञ","हरे कृष्ण महामंत्र का जप एवं संकीर्तन","केवल मौन रहना","C","कलियुग में भगवान के पवित्र नामों का संकीर्तन ही परम सिद्धि का साधन है।",10
+"चंचल मन को वश में करने के दो प्रमुख साधन भगवान ने क्या बताए हैं?","अभ्यास और वैराग्य","धन और प्रतिष्ठा","उपवास और मौन","केवल तर्क","A","भगवद्गीता 6.35 के अनुसार निरंतर अभ्यास और वैराग्य से मन को नियंत्रित किया जा सकता है।",10`;
+
+export function parseSingleLanguageLmsCsv(
+  csvText: string,
+  courseLanguage: string = "English"
+): { questions: ParsedQuizQuestion[]; error?: string } {
+  try {
+    const lines = csvText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    if (lines.length < 2) {
+      return { questions: [], error: "CSV file must contain a header line and at least one question." };
+    }
+
+    const sampleText = lines.slice(0, 3).join("\n");
+    const tabCount = (sampleText.match(/\t/g) || []).length;
+    const commaCount = (sampleText.match(/,/g) || []).length;
+    const semiCount = (sampleText.match(/;/g) || []).length;
+
+    let delimiter = ",";
+    if (tabCount > commaCount && tabCount >= 4) {
+      delimiter = "\t";
+    } else if (semiCount > commaCount && semiCount >= 4) {
+      delimiter = ";";
+    }
+
+    const parseLine = (line: string): string[] => {
+      const result: string[] = [];
+      let current = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        if (char === '"') {
+          inQuotes = !inQuotes;
+        } else if (char === delimiter && !inQuotes) {
+          result.push(current.trim().replace(/^["']|["']$/g, ""));
+          current = "";
+        } else {
+          current += char;
+        }
+      }
+      result.push(current.trim().replace(/^["']|["']$/g, ""));
+      return result;
+    };
+
+    const headerCols = parseLine(lines[0]).map((h) => h.toLowerCase());
+    const isBilingualCsv =
+      headerCols.some((h) => h.includes("question_hi")) &&
+      headerCols.some((h) => h.includes("question_en"));
+
+    if (isBilingualCsv) {
+      const bilingual = parseCSVToQuestions(csvText);
+      if (bilingual.error) return bilingual;
+      const useHindi = courseLanguage.toLowerCase() === "hindi";
+      const singleQuestions: ParsedQuizQuestion[] = bilingual.questions.map((q) => ({
+        id: q.id,
+        question: useHindi
+          ? { hi: q.question.hi || q.question.en, en: q.question.hi || q.question.en }
+          : { en: q.question.en || q.question.hi, hi: q.question.en || q.question.hi },
+        options: {
+          A: useHindi ? { hi: q.options.A.hi || q.options.A.en, en: q.options.A.hi || q.options.A.en } : { en: q.options.A.en || q.options.A.hi, hi: q.options.A.en || q.options.A.hi },
+          B: useHindi ? { hi: q.options.B.hi || q.options.B.en, en: q.options.B.hi || q.options.B.en } : { en: q.options.B.en || q.options.B.hi, hi: q.options.B.en || q.options.B.hi },
+          C: useHindi ? { hi: q.options.C.hi || q.options.C.en, en: q.options.C.hi || q.options.C.en } : { en: q.options.C.en || q.options.C.hi, hi: q.options.C.en || q.options.C.hi },
+          D: useHindi ? { hi: q.options.D.hi || q.options.D.en, en: q.options.D.hi || q.options.D.en } : { en: q.options.D.en || q.options.D.hi, hi: q.options.D.en || q.options.D.hi },
+        },
+        correctAnswer: q.correctAnswer,
+        explanation: useHindi
+          ? { hi: q.explanation.hi || q.explanation.en, en: q.explanation.hi || q.explanation.en }
+          : { en: q.explanation.en || q.explanation.hi, hi: q.explanation.en || q.explanation.hi },
+        points: q.points,
+        imageUrl: q.imageUrl,
+      }));
+      return { questions: singleQuestions };
+    }
+
+    const questions: ParsedQuizQuestion[] = [];
+    for (let i = 1; i < lines.length; i++) {
+      const cols = parseLine(lines[i]);
+      if (cols.length < 6) continue;
+
+      const [
+        qText,
+        optA,
+        optB,
+        optC,
+        optD,
+        rawAnswer,
+        explanation = "",
+        rawPoints = "10",
+      ] = cols;
+
+      const answer = rawAnswer ? (rawAnswer.toUpperCase().trim() as "A" | "B" | "C" | "D") : ("" as any);
+      if (!["A", "B", "C", "D"].includes(answer)) continue;
+
+      questions.push({
+        id: i,
+        question: { en: qText, hi: qText },
+        options: {
+          A: { en: optA, hi: optA },
+          B: { en: optB, hi: optB },
+          C: { en: optC, hi: optC },
+          D: { en: optD, hi: optD },
+        },
+        correctAnswer: answer,
+        explanation: { en: explanation, hi: explanation },
+        points: parseInt(rawPoints, 10) || 10,
+      });
+    }
+
+    if (questions.length === 0) {
+      return {
+        questions: [],
+        error:
+          "No valid questions found. Please use the Sample CSV format: question, option_a, option_b, option_c, option_d, correct_answer (A/B/C/D), explanation, points.",
+      };
+    }
+
+    return { questions };
+  } catch (err: any) {
+    return { questions: [], error: "Failed to parse CSV: " + err.message };
+  }
+}
+
+export function downloadLmsSampleCsvTemplate(courseLanguage: string = "English", fileName?: string) {
+  if (typeof window === "undefined") return;
+  const isHindi = courseLanguage.toLowerCase() === "hindi";
+  const content = isHindi ? SAMPLE_LMS_HINDI_CSV : SAMPLE_LMS_ENGLISH_CSV;
+  const resolvedName =
+    fileName || `lms_session_quiz_sample_${courseLanguage.toLowerCase().replace(/[^a-z0-9]/g, "_")}.csv`;
+  const blob = new Blob(["\uFEFF" + content], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.setAttribute("href", url);
+  link.setAttribute("download", resolvedName);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}

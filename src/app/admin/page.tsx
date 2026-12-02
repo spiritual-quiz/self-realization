@@ -74,7 +74,20 @@ import {
   scaleQuestionImage
 } from "@/lib/imageLibrary";
 import LotusAccent from "@/components/devotional/LotusAccent";
-import { SAMPLE_CSV_CONTENT, parseCSVToQuestions, ParsedQuizQuestion, downloadSampleCsvTemplate } from "@/lib/csvQuizHelper";
+import {
+  SAMPLE_CSV_CONTENT,
+  parseCSVToQuestions,
+  ParsedQuizQuestion,
+  downloadSampleCsvTemplate,
+  parseSingleLanguageLmsCsv,
+  downloadLmsSampleCsvTemplate
+} from "@/lib/csvQuizHelper";
+import {
+  DEFAULT_LMS_LANGUAGES,
+  getStoredLmsLanguages,
+  fetchLmsLanguagesFromFirestore,
+  saveLmsLanguages
+} from "@/lib/lmsLanguages";
 import { DEFAULT_SYSTEM_QUIZZES, SystemQuiz } from "@/lib/defaultQuizzes";
 import { db } from "@/lib/firebase/client";
 import { collection, getDocs, addDoc, doc, setDoc, deleteDoc, query, limit, updateDoc, onSnapshot } from "firebase/firestore";
@@ -347,9 +360,13 @@ export default function AdminDashboardPage() {
   });
   const [loadingData, setLoadingData] = useState(false);
 
-  // LMS Course Management Modal State
+  // LMS Course Management Modal State & Language Tabs
+  const [lmsLanguages, setLmsLanguages] = useState<string[]>(() => getStoredLmsLanguages());
+  const [selectedAdminLmsLang, setSelectedAdminLmsLang] = useState<string>("English");
+  const [newLmsLangInput, setNewLmsLangInput] = useState("");
   const [showLmsModal, setShowLmsModal] = useState(false);
   const [editingLmsId, setEditingLmsId] = useState<string | null>(null);
+  const [lmsCourseLanguage, setLmsCourseLanguage] = useState<string>("English");
   const [lmsTitleEn, setLmsTitleEn] = useState("");
   const [lmsTitleHi, setLmsTitleHi] = useState("");
   const [lmsDescEn, setLmsDescEn] = useState("");
@@ -707,6 +724,11 @@ export default function AdminDashboardPage() {
         if (cachedLms) setLmsCoursesList(JSON.parse(cachedLms).filter((c: any) => !deletedCourses.includes(c.id)));
       }
 
+      try {
+        const langs = await fetchLmsLanguagesFromFirestore();
+        setLmsLanguages(langs);
+      } catch (e) {}
+
       // 5. Fetch Ongoing Courses / Live Classes (Requirement 4)
       try {
         const enrollments = await fetchAllLMSEnrollments();
@@ -969,9 +991,32 @@ export default function AdminDashboardPage() {
     setEditingQuizDetails(null);
   };
 
+  // --- LMS LANGUAGES HANDLERS ---
+  const handleAddLmsLanguage = async () => {
+    const trimmed = newLmsLangInput.trim();
+    if (!trimmed) return;
+    const formatted = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+    const updated = await saveLmsLanguages([...lmsLanguages, formatted]);
+    setLmsLanguages(updated);
+    setSelectedAdminLmsLang(formatted);
+    setNewLmsLangInput("");
+    broadcastCatalogChange("courses", "save", "languages");
+  };
+
+  const handleRemoveLmsLanguage = async (lang: string) => {
+    if (DEFAULT_LMS_LANGUAGES.includes(lang)) return;
+    if (!confirm(`Remove custom language tab "${lang}"? Courses already created will still remain accessible if switched.`)) return;
+    const updated = await saveLmsLanguages(lmsLanguages.filter((l) => l !== lang));
+    setLmsLanguages(updated);
+    if (selectedAdminLmsLang === lang) setSelectedAdminLmsLang("English");
+    broadcastCatalogChange("courses", "save", "languages");
+  };
+
   // --- LMS COURSES HANDLERS ---
   const handleOpenAddLms = () => {
+    const targetLang = selectedAdminLmsLang || "English";
     setEditingLmsId(null);
+    setLmsCourseLanguage(targetLang);
     setLmsTitleEn("");
     setLmsTitleHi("");
     setLmsDescEn("");
@@ -985,23 +1030,21 @@ export default function AdminDashboardPage() {
     setLmsImage("bhakti-vaibhava");
     setLmsWhatsappUrl("https://chat.whatsapp.com/SelfRealizationLMS");
     setLmsModules([
-      {
-        titleEn: "Session 1: Introduction",
-        titleHi: "सत्र 1: प्रस्तावना",
-        length: "30 mins",
-        videoUrl: "",
-        quizQuestions: []
-      }
+      targetLang.toLowerCase() === "hindi"
+        ? { titleEn: "सत्र 1: प्रस्तावना", titleHi: "सत्र 1: प्रस्तावना", length: "30 mins", videoUrl: "", quizQuestions: [] }
+        : { titleEn: "Session 1: Introduction", titleHi: "Session 1: Introduction", length: "30 mins", videoUrl: "", quizQuestions: [] }
     ]);
     setShowLmsModal(true);
   };
 
   const handleOpenEditLms = (c: any) => {
+    const courseLang = c.courseLanguage || "English";
     setEditingLmsId(c.id);
-    setLmsTitleEn(c.title?.en || "");
-    setLmsTitleHi(c.title?.hi || "");
-    setLmsDescEn(c.desc?.en || "");
-    setLmsDescHi(c.desc?.hi || "");
+    setLmsCourseLanguage(courseLang);
+    setLmsTitleEn(c.title?.en || c.title?.hi || "");
+    setLmsTitleHi(c.title?.hi || c.title?.en || "");
+    setLmsDescEn(c.desc?.en || c.desc?.hi || "");
+    setLmsDescHi(c.desc?.hi || c.desc?.en || "");
     setLmsInstructor(c.instructor || "ISKCON NVCC Scholars");
     setLmsLevel(c.level || "Beginner");
     setLmsDuration(c.duration || "4 Hours");
@@ -1013,8 +1056,8 @@ export default function AdminDashboardPage() {
     setLmsModules(
       c.modules && c.modules.length > 0
         ? c.modules.map((m: any) => ({
-            titleEn: m.title?.en || m.titleEn || "",
-            titleHi: m.title?.hi || m.titleHi || "",
+            titleEn: m.title?.en || m.titleEn || m.title?.hi || "",
+            titleHi: m.title?.hi || m.titleHi || m.title?.en || "",
             length: m.length || "30 mins",
             videoUrl: m.videoUrl || "",
             quizQuestions: Array.isArray(m.quizQuestions) ? m.quizQuestions : [],
@@ -1023,8 +1066,8 @@ export default function AdminDashboardPage() {
           }))
         : [
             {
-              titleEn: "Session 1: Introduction",
-              titleHi: "सत्र 1: प्रस्तावना",
+              titleEn: courseLang.toLowerCase() === "hindi" ? "सत्र 1: प्रस्तावना" : "Session 1: Introduction",
+              titleHi: courseLang.toLowerCase() === "hindi" ? "सत्र 1: प्रस्तावना" : "Session 1: Introduction",
               length: "30 mins",
               videoUrl: "",
               quizQuestions: []
@@ -1036,11 +1079,13 @@ export default function AdminDashboardPage() {
 
   const handleAddLmsModule = () => {
     const nextIdx = lmsModules.length + 1;
+    const defaultTitle =
+      lmsCourseLanguage.toLowerCase() === "hindi" ? `सत्र ${nextIdx}: ` : `Session ${nextIdx}: `;
     const updated = [
       ...lmsModules,
       {
-        titleEn: `Session ${nextIdx}: `,
-        titleHi: `सत्र ${nextIdx}: `,
+        titleEn: defaultTitle,
+        titleHi: defaultTitle,
         length: "30 mins",
         videoUrl: "",
         quizQuestions: []
@@ -1058,7 +1103,7 @@ export default function AdminDashboardPage() {
     const reader = new FileReader();
     reader.onload = (event) => {
       const content = (event.target?.result as string) || "";
-      const parsed = parseCSVToQuestions(content);
+      const parsed = parseSingleLanguageLmsCsv(content, lmsCourseLanguage);
       setLmsModules((prev) =>
         prev.map((m, i) =>
           i === idx
@@ -1091,21 +1136,28 @@ export default function AdminDashboardPage() {
   };
 
   const handleSaveLmsCourse = async () => {
-    if (!lmsTitleEn.trim()) return;
+    const isHindiCourse = lmsCourseLanguage.toLowerCase() === "hindi";
+    const activeTitle = (isHindiCourse ? lmsTitleHi : lmsTitleEn).trim() || lmsTitleEn.trim() || lmsTitleHi.trim();
+    if (!activeTitle) return;
+    const activeDesc = (isHindiCourse ? lmsDescHi : lmsDescEn).trim() || lmsDescEn.trim() || lmsDescHi.trim();
     const resolvedImage = resolveImageUrlByTag(lmsImage) || lmsImage;
     const validModules = lmsModules
       .filter(m => m.titleEn.trim() || m.titleHi.trim())
-      .map(m => ({
-        title: { en: m.titleEn.trim() || m.titleHi.trim(), hi: m.titleHi.trim() || m.titleEn.trim() },
-        length: m.length.trim() || "30 mins",
-        videoUrl: (m.videoUrl || "").trim(),
-        quizQuestions: Array.isArray(m.quizQuestions) ? m.quizQuestions : [],
-      }));
+      .map(m => {
+        const modTitle = (isHindiCourse ? m.titleHi : m.titleEn).trim() || m.titleEn.trim() || m.titleHi.trim();
+        return {
+          title: { en: modTitle, hi: modTitle },
+          length: m.length.trim() || "30 mins",
+          videoUrl: (m.videoUrl || "").trim(),
+          quizQuestions: Array.isArray(m.quizQuestions) ? m.quizQuestions : [],
+        };
+      });
 
     const courseObj = {
       id: editingLmsId || `lms-${Date.now()}`,
-      title: { en: lmsTitleEn.trim(), hi: lmsTitleHi.trim() || lmsTitleEn.trim() },
-      desc: { en: lmsDescEn.trim(), hi: lmsDescHi.trim() || lmsDescEn.trim() },
+      courseLanguage: lmsCourseLanguage || "English",
+      title: { en: activeTitle, hi: activeTitle },
+      desc: { en: activeDesc, hi: activeDesc },
       instructor: lmsInstructor.trim() || "ISKCON NVCC Scholars",
       level: lmsLevel,
       duration: lmsDuration.trim() || "4 Hours",
@@ -1889,28 +1941,121 @@ export default function AdminDashboardPage() {
           {activeTab === "courses" && (
             <div className="space-y-6">
               <div className="bg-white rounded-3xl p-6 sm:p-8 border border-amber-200 shadow-sm space-y-6">
-                <div className="flex items-center justify-between pb-4 border-b border-gray-100">
-                  <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                    <GraduationCap className="w-5 h-5 text-orange-600" />
-                    <span>Self-Paced E-Learning LMS Courses</span>
-                  </h2>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
+                  <div>
+                    <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                      <GraduationCap className="w-5 h-5 text-orange-600" />
+                      <span>Self-Paced E-Learning LMS Courses ({selectedAdminLmsLang})</span>
+                    </h2>
+                    <p className="text-xs text-gray-500">
+                      Select a language tab below to manage courses and single-language quizzes for that language.
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={handleOpenAddLms}
-                    className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 shadow-sm flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 shadow-sm flex items-center gap-1.5 cursor-pointer shrink-0"
                   >
                     <Plus className="w-4 h-4" />
-                    <span>Add LMS Course</span>
+                    <span>Add {selectedAdminLmsLang} Course</span>
                   </button>
                 </div>
 
+                {/* Horizontal Language Tabs + Add Language */}
+                <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-amber-50/60 border border-amber-200/80">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {lmsLanguages.map((langName) => {
+                      const count = lmsCoursesList.filter(
+                        (c) => (c.courseLanguage || "English").toLowerCase() === langName.toLowerCase()
+                      ).length;
+                      const isActiveLang = selectedAdminLmsLang.toLowerCase() === langName.toLowerCase();
+                      const isCustom = !DEFAULT_LMS_LANGUAGES.includes(langName);
+                      return (
+                        <div key={langName} className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedAdminLmsLang(langName)}
+                            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 border ${
+                              isActiveLang
+                                ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                                : "bg-white text-gray-700 border-amber-200 hover:bg-amber-100/60"
+                            }`}
+                          >
+                            <span>{langName}</span>
+                            <span
+                              className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                                isActiveLang ? "bg-white/20 text-white" : "bg-amber-100 text-amber-900"
+                              }`}
+                            >
+                              {count}
+                            </span>
+                          </button>
+                          {isCustom && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveLmsLanguage(langName)}
+                              className="p-1 text-rose-500 hover:text-rose-700 cursor-pointer"
+                              title={`Remove ${langName}`}
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Add Custom Language Input */}
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={newLmsLangInput}
+                      onChange={(e) => setNewLmsLangInput(e.target.value)}
+                      placeholder="Add language (e.g. Marathi)"
+                      className="px-3 py-1.5 rounded-xl border border-amber-300 text-xs bg-white w-44"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddLmsLanguage}
+                      className="px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-black text-white text-xs font-bold cursor-pointer shrink-0"
+                    >
+                      + Add Language
+                    </button>
+                  </div>
+                </div>
+
+                {(() => {
+                  const filteredLmsCourses = lmsCoursesList.filter(
+                    (c) => (c.courseLanguage || "English").toLowerCase() === selectedAdminLmsLang.toLowerCase()
+                  );
+                  if (filteredLmsCourses.length === 0) {
+                    return (
+                      <div className="p-8 rounded-2xl bg-amber-50/40 border border-dashed border-amber-300 text-center space-y-2">
+                        <p className="text-sm font-bold text-gray-700">
+                          No {selectedAdminLmsLang} LMS courses added yet.
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          Click &quot;+ Add {selectedAdminLmsLang} Course&quot; above to upload a course and {selectedAdminLmsLang} session quizzes.
+                        </p>
+                      </div>
+                    );
+                  }
+                  return (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {lmsCoursesList.map((course) => {
+                  {filteredLmsCourses.map((course) => {
                     const resolvedThumb =
                       resolveImageUrlByTag(course.thumbnail || course.image) ||
                       course.thumbnail ||
                       course.image ||
                       "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png";
+                    const displayTitle =
+                      (course.courseLanguage || "").toLowerCase() === "hindi"
+                        ? course.title?.hi || course.title?.en
+                        : course.title?.en || course.title?.hi;
+                    const displayDesc =
+                      (course.courseLanguage || "").toLowerCase() === "hindi"
+                        ? course.desc?.hi || course.desc?.en
+                        : course.desc?.en || course.desc?.hi;
                     return (
                     <div key={course.id} className="rounded-2xl border border-amber-200/80 bg-stone-50/60 overflow-hidden flex flex-col justify-between shadow-xs">
                       <div>
@@ -1918,20 +2063,20 @@ export default function AdminDashboardPage() {
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={resolvedThumb}
-                            alt={course.title?.en || "LMS Course Thumbnail"}
+                            alt={displayTitle || "LMS Course Thumbnail"}
                             className="w-full h-full object-cover"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
                           <span className="absolute top-2.5 left-2.5 text-[10px] font-black uppercase tracking-wider text-amber-200 bg-black/65 px-2 py-0.5 rounded-md border border-amber-400/30">
-                            {course.level || "Beginner"} • {course.duration || "4 Hours"}
+                            {course.courseLanguage || "English"} • {course.level || "Beginner"} • {course.duration || "4 Hours"}
                           </span>
                           <span className={`absolute top-2.5 right-2.5 text-[10px] font-black px-2 py-0.5 rounded-md ${course.isPaid ? "bg-amber-600 text-white" : "bg-emerald-600 text-white"}`}>
                             {course.isPaid ? (course.price || "Paid") : "Free Access"}
                           </span>
                         </div>
                         <div className="p-5 pb-3 space-y-2">
-                          <h3 className="text-sm font-bold text-gray-900 leading-snug">{course.title?.en}</h3>
-                          <p className="text-xs text-gray-600 line-clamp-2">{course.desc?.en}</p>
+                          <h3 className="text-sm font-bold text-gray-900 leading-snug">{displayTitle}</h3>
+                          <p className="text-xs text-gray-600 line-clamp-2">{displayDesc}</p>
                           <div className="text-[11px] text-gray-700 space-y-0.5 pt-1">
                             {course.instructor && <p><span className="font-bold">Speaker:</span> {course.instructor}</p>}
                             <p className="text-amber-900 font-semibold pt-0.5">
@@ -1961,6 +2106,8 @@ export default function AdminDashboardPage() {
                     </div>
                   )})}
                 </div>
+                  );
+                })()}
               </div>
             </div>
           )}
@@ -4840,27 +4987,43 @@ export default function AdminDashboardPage() {
             {/* Scrollable Modal Content */}
             <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
 
-            {/* Title EN & HI */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Course Language & Title */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Course Title (English) *</label>
-                <input
-                  type="text"
-                  value={lmsTitleEn}
-                  onChange={(e) => setLmsTitleEn(e.target.value)}
-                  placeholder="e.g. Science of Self-Realization"
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
-                />
+                <label className="block text-xs font-bold text-emerald-900 mb-1">Course Language *</label>
+                <select
+                  value={lmsCourseLanguage}
+                  onChange={(e) => setLmsCourseLanguage(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-emerald-300 text-xs font-bold bg-emerald-50/40"
+                >
+                  {lmsLanguages.map((langOpt) => (
+                    <option key={langOpt} value={langOpt}>
+                      {langOpt}
+                    </option>
+                  ))}
+                </select>
               </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Course Title (Hindi)</label>
-                <input
-                  type="text"
-                  value={lmsTitleHi}
-                  onChange={(e) => setLmsTitleHi(e.target.value)}
-                  placeholder="e.g. आत्म-साक्षात्कार का विज्ञान"
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
-                />
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Course Title ({lmsCourseLanguage}) *
+                </label>
+                {lmsCourseLanguage.toLowerCase() === "hindi" ? (
+                  <input
+                    type="text"
+                    value={lmsTitleHi}
+                    onChange={(e) => setLmsTitleHi(e.target.value)}
+                    placeholder="उदा. आत्म-साक्षात्कार का विज्ञान"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                  />
+                ) : (
+                  <input
+                    type="text"
+                    value={lmsTitleEn}
+                    onChange={(e) => setLmsTitleEn(e.target.value)}
+                    placeholder={`e.g. Science of Self-Realization (${lmsCourseLanguage})`}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                  />
+                )}
               </div>
             </div>
 
@@ -4958,20 +5121,12 @@ export default function AdminDashboardPage() {
               )}
             </div>
 
-            {/* Descriptions EN & HI */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Description (English)</label>
-                <textarea
-                  rows={2}
-                  value={lmsDescEn}
-                  onChange={(e) => setLmsDescEn(e.target.value)}
-                  placeholder="Course summary and learning outcomes..."
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Description (Hindi)</label>
+            {/* Single-Language Description */}
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">
+                Description ({lmsCourseLanguage})
+              </label>
+              {lmsCourseLanguage.toLowerCase() === "hindi" ? (
                 <textarea
                   rows={2}
                   value={lmsDescHi}
@@ -4979,7 +5134,15 @@ export default function AdminDashboardPage() {
                   placeholder="पाठ्यक्रम का संक्षिप्त विवरण..."
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
                 />
-              </div>
+              ) : (
+                <textarea
+                  rows={2}
+                  value={lmsDescEn}
+                  onChange={(e) => setLmsDescEn(e.target.value)}
+                  placeholder={`Course summary and learning outcomes in ${lmsCourseLanguage}...`}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                />
+              )}
             </div>
 
             {/* CURRICULUM / SYLLABUS MODULES BUILDER */}
@@ -5023,21 +5186,24 @@ export default function AdminDashboardPage() {
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <input
-                          type="text"
-                          value={mod.titleEn}
-                          onChange={(e) => handleUpdateLmsModule(idx, "titleEn", e.target.value)}
-                          placeholder="Session Title (English)"
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs"
-                        />
-                        <input
-                          type="text"
-                          value={mod.titleHi}
-                          onChange={(e) => handleUpdateLmsModule(idx, "titleHi", e.target.value)}
-                          placeholder="Session Title (Hindi)"
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs"
-                        />
+                      <div>
+                        {lmsCourseLanguage.toLowerCase() === "hindi" ? (
+                          <input
+                            type="text"
+                            value={mod.titleHi}
+                            onChange={(e) => handleUpdateLmsModule(idx, "titleHi", e.target.value)}
+                            placeholder="सत्र का शीर्षक (Hindi)"
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs"
+                          />
+                        ) : (
+                          <input
+                            type="text"
+                            value={mod.titleEn}
+                            onChange={(e) => handleUpdateLmsModule(idx, "titleEn", e.target.value)}
+                            placeholder={`Session Title (${lmsCourseLanguage})`}
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs"
+                          />
+                        )}
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <input
@@ -5056,28 +5222,28 @@ export default function AdminDashboardPage() {
                         />
                       </div>
 
-                      {/* Per-Session CSV Bulk Quiz Upload */}
+                      {/* Per-Session Single-Language CSV Bulk Quiz Upload */}
                       <div className="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[11px] font-bold text-emerald-950 flex items-center gap-1.5">
                             <HelpCircle className="w-3.5 h-3.5 text-emerald-600" />
                             <span>
-                              Session {idx + 1} Quiz:{" "}
+                              Session {idx + 1} Quiz ({lmsCourseLanguage}):{" "}
                               <strong className="text-emerald-700">
                                 {mod.quizQuestions?.length || 0} Questions
                               </strong>{" "}
-                              (70% Pass Required)
+                              (70% Pass)
                             </span>
                           </span>
 
                           <div className="flex flex-wrap items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => downloadSampleCsvTemplate(`session_${idx + 1}_quiz_sample.csv`)}
+                              onClick={() => downloadLmsSampleCsvTemplate(lmsCourseLanguage, `session_${idx + 1}_quiz_${lmsCourseLanguage.toLowerCase()}.csv`)}
                               className="px-2 py-1 rounded-lg bg-white hover:bg-amber-50 border border-amber-300 text-[10px] font-bold text-amber-900 flex items-center gap-1 cursor-pointer"
                             >
                               <Download className="w-3 h-3" />
-                              <span>Sample CSV</span>
+                              <span>Sample CSV ({lmsCourseLanguage})</span>
                             </button>
 
                             <label className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer shadow-2xs">
@@ -5127,10 +5293,10 @@ export default function AdminDashboardPage() {
                             {(mod.quizQuestions || []).map((qq, qIdx) => (
                               <div key={qIdx} className="text-[11px] border-b last:border-b-0 border-gray-100 pb-1">
                                 <p className="font-bold text-gray-800">
-                                  {qIdx + 1}. {qq.question.en || qq.question.hi}
+                                  {qIdx + 1}. {lmsCourseLanguage.toLowerCase() === "hindi" ? (qq.question.hi || qq.question.en) : (qq.question.en || qq.question.hi)}
                                 </p>
                                 <p className="text-[10px] text-emerald-700 font-semibold">
-                                  Correct: {qq.correctAnswer} • {qq.options[qq.correctAnswer]?.en}
+                                  Correct: {qq.correctAnswer} • {lmsCourseLanguage.toLowerCase() === "hindi" ? (qq.options[qq.correctAnswer]?.hi || qq.options[qq.correctAnswer]?.en) : (qq.options[qq.correctAnswer]?.en || qq.options[qq.correctAnswer]?.hi)}
                                 </p>
                               </div>
                             ))}

@@ -24,6 +24,7 @@ import { collection, query, limit, onSnapshot } from "firebase/firestore";
 import { subscribeToCatalogSync, getDeletedCourseIds } from "@/lib/catalogSync";
 import { resolveImageUrlByTag } from "@/lib/imageLibrary";
 import { fetchEnrollmentsByEmail, LMSEnrollmentRecord } from "@/lib/lmsEnrollments";
+import { getStoredLmsLanguages, fetchLmsLanguagesFromFirestore } from "@/lib/lmsLanguages";
 
 // Zero hardcoded courses: 100% database-driven from Firestore
 const DEFAULT_COURSES: any[] = [];
@@ -49,8 +50,11 @@ export default function CoursesCataloguePage() {
   const [categoryFilter, setCategoryFilter] = useState<"all" | "free" | "paid">("all");
   const [expandedCourse, setExpandedCourse] = useState<string | null>(null);
   const [studentEnrollments, setStudentEnrollments] = useState<LMSEnrollmentRecord[]>([]);
+  const [lmsLanguages, setLmsLanguages] = useState<string[]>(() => getStoredLmsLanguages());
+  const [selectedCourseLang, setSelectedCourseLang] = useState<string>("English");
 
   useEffect(() => {
+    fetchLmsLanguagesFromFirestore().then(setLmsLanguages).catch(() => {});
     try {
       const sessionRaw = localStorage.getItem("sr_student_session");
       if (sessionRaw) {
@@ -112,20 +116,28 @@ export default function CoursesCataloguePage() {
     };
   }, []);
 
-  const getLocalized = (val: any) => {
+  const getLocalized = (val: any, courseLang?: string) => {
     if (!val) return "";
     if (typeof val === "string") return val;
+    if (courseLang) {
+      if (courseLang.toLowerCase() === "hindi") return val.hi || val.en || "";
+      return val.en || val.hi || "";
+    }
     return val[language] || val.en || val.hi || "";
   };
 
-  const filteredCourses = courses.filter((c) => {
+  const coursesInSelectedLang = courses.filter(
+    (c) => (c.courseLanguage || "English").toLowerCase() === selectedCourseLang.toLowerCase()
+  );
+
+  const filteredCourses = coursesInSelectedLang.filter((c) => {
     const matchesCategory = 
       categoryFilter === "all" ? true :
       categoryFilter === "free" ? !c.isPaid :
       c.isPaid;
 
-    const titleStr = getLocalized(c.title).toLowerCase();
-    const descStr = getLocalized(c.desc).toLowerCase();
+    const titleStr = getLocalized(c.title, c.courseLanguage).toLowerCase();
+    const descStr = getLocalized(c.desc, c.courseLanguage).toLowerCase();
     const matchesSearch = titleStr.includes(searchQuery.toLowerCase()) || descStr.includes(searchQuery.toLowerCase());
 
     return matchesCategory && matchesSearch;
@@ -150,6 +162,39 @@ export default function CoursesCataloguePage() {
         <LotusAccent className="my-2" />
       </div>
 
+      {/* Horizontal Course Language Menu (English | Hindi | Added Languages) */}
+      <div className="flex flex-wrap items-center justify-center gap-2 max-w-4xl mx-auto">
+        <div className="inline-flex flex-wrap items-center justify-center gap-1.5 p-1.5 rounded-2xl bg-white border-2 border-amber-300 shadow-sm">
+          {lmsLanguages.map((langOption) => {
+            const langCount = courses.filter(
+              (c) => (c.courseLanguage || "English").toLowerCase() === langOption.toLowerCase()
+            ).length;
+            const isSelected = selectedCourseLang.toLowerCase() === langOption.toLowerCase();
+            return (
+              <button
+                key={langOption}
+                type="button"
+                onClick={() => setSelectedCourseLang(langOption)}
+                className={`px-5 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 ${
+                  isSelected
+                    ? "bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-md"
+                    : "text-slate-700 hover:bg-amber-50 hover:text-amber-900"
+                }`}
+              >
+                <span>{langOption}</span>
+                <span
+                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-black ${
+                    isSelected ? "bg-white/25 text-white" : "bg-amber-100 text-amber-900"
+                  }`}
+                >
+                  {langCount}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Search and Category Filter Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 max-w-4xl mx-auto">
         <div className="relative w-full sm:w-72">
@@ -171,7 +216,7 @@ export default function CoursesCataloguePage() {
               categoryFilter === "all" ? "bg-emerald-600 text-white shadow-sm" : "text-slate-700 hover:text-emerald-700"
             }`}
           >
-            {language === "hi" ? "सभी" : "All"} ({courses.length})
+            {language === "hi" ? "सभी" : "All"} ({coursesInSelectedLang.length})
           </button>
           <button
             type="button"
@@ -238,7 +283,7 @@ export default function CoursesCataloguePage() {
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20 pointer-events-none" />
                   <div className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/60 backdrop-blur-xs text-[10px] font-bold text-amber-300 border border-amber-400/30 uppercase tracking-wider shadow-sm">
-                    E-Learning LMS
+                    {c.courseLanguage || "English"} • LMS
                   </div>
                   <div className="absolute bottom-2.5 right-3 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-xs text-[11px] font-bold text-white/90">
                     {c.duration || "4 Hours"}
@@ -250,12 +295,12 @@ export default function CoursesCataloguePage() {
                   
                   {/* Course Title */}
                   <h3 className="text-base sm:text-lg font-black text-slate-900 leading-snug group-hover:text-emerald-700 transition-colors line-clamp-2">
-                    {getLocalized(c.title)}
+                    {getLocalized(c.title, c.courseLanguage)}
                   </h3>
 
                   {/* Short Description (small explanation) */}
                   <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                    {getLocalized(c.desc)}
+                    {getLocalized(c.desc, c.courseLanguage)}
                   </p>
 
                   {/* Speaker & Paid/Free Badge */}
@@ -365,7 +410,7 @@ export default function CoursesCataloguePage() {
                           <span className="w-5 h-5 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center text-[10px] font-bold shrink-0">
                             {idx + 1}
                           </span>
-                          <span className="font-medium text-gray-800 truncate">{getLocalized(m.title)}</span>
+                          <span className="font-medium text-gray-800 truncate">{getLocalized(m.title, c.courseLanguage)}</span>
                         </div>
                         <span className="text-gray-400 font-mono text-[11px] shrink-0">{m.length}</span>
                       </div>

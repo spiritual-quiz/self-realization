@@ -216,6 +216,7 @@ function LMSRegisterContent() {
         nativePlace: formData.nativePlace.trim(),
         courseId: selectedCourse.id,
         courseTitle: courseTitleStr,
+        courseLanguage: selectedCourse.courseLanguage || "English",
         whatsappGroupUrl: selectedCourse.whatsappGroupUrl || "",
         status: "pending",
         createdAt: new Date().toISOString(),
