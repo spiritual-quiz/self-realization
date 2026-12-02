@@ -2136,8 +2136,6 @@ export default function AdminDashboardPage() {
                                 </a>
                               </p>
                               <p><strong>🎂 Age &amp; Gender:</strong> {rec.age} yrs • {rec.gender}</p>
-                              <p><strong>🗣️ Language:</strong> {rec.language}</p>
-                              <p><strong>🏫 Mode:</strong> {rec.classMode}</p>
                               <p><strong>💼 Occupation:</strong> {rec.occupation}</p>
                               <p><strong>📍 Staying:</strong> {rec.currentLocation}</p>
                               <p><strong>🏡 Native Place:</strong> {rec.nativePlace}</p>

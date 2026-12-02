@@ -52,8 +52,6 @@ function LMSRegisterContent() {
     whatsapp: "",
     gender: "",
     age: "",
-    language: "",
-    classMode: "",
     occupation: "",
     currentLocation: "",
     nativePlace: "",
@@ -121,8 +119,6 @@ function LMSRegisterContent() {
       !formData.whatsapp.trim() ||
       !formData.gender.trim() ||
       !formData.age.trim() ||
-      !formData.language.trim() ||
-      !formData.classMode.trim() ||
       !formData.occupation.trim() ||
       !formData.currentLocation.trim() ||
       !formData.nativePlace.trim()
@@ -215,8 +211,6 @@ function LMSRegisterContent() {
         whatsapp: formData.whatsapp.trim(),
         gender: formData.gender,
         age: formData.age.trim(),
-        language: formData.language,
-        classMode: formData.classMode,
         occupation: formData.occupation,
         currentLocation: formData.currentLocation.trim(),
         nativePlace: formData.nativePlace.trim(),
@@ -510,41 +504,7 @@ function LMSRegisterContent() {
               />
             </div>
 
-            {/* 6. Preferred Language */}
-            <div>
-              <label className="block text-xs font-bold text-amber-950 mb-1">
-                भाषा / Preferred Language <span className="text-rose-600">*</span>
-              </label>
-              <select
-                required
-                value={formData.language}
-                onChange={(e) => setFormData({ ...formData, language: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-amber-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-200 outline-none bg-white"
-              >
-                <option value="">चुनें / Select</option>
-                <option value="हिन्दी / Hindi">हिन्दी / Hindi</option>
-                <option value="अंग्रेजी / English">अंग्रेजी / English</option>
-              </select>
-            </div>
-
-            {/* 7. Class Mode */}
-            <div>
-              <label className="block text-xs font-bold text-amber-950 mb-1">
-                कक्षा का माध्यम / Class Mode <span className="text-rose-600">*</span>
-              </label>
-              <select
-                required
-                value={formData.classMode}
-                onChange={(e) => setFormData({ ...formData, classMode: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-amber-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-200 outline-none bg-white"
-              >
-                <option value="">चुनें / Select</option>
-                <option value="ऑनलाइन / Online">ऑनलाइन / Online</option>
-                <option value="ऑफलाइन / Offline">ऑफलाइन / Offline</option>
-              </select>
-            </div>
-
-            {/* 8. Occupation */}
+            {/* 6. Occupation */}
             <div>
               <label className="block text-xs font-bold text-amber-950 mb-1">
                 व्यवसाय / Occupation <span className="text-rose-600">*</span>

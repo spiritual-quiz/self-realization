@@ -66,8 +66,6 @@ Email Address:      ${details.email}
 WhatsApp Mobile:    ${details.whatsapp}
 Gender:             ${details.gender}
 Age:                ${details.age}
-Preferred Language: ${details.language}
-Class Mode:         ${details.classMode}
 Occupation:         ${details.occupation}
 Current Residence:  ${details.currentLocation}
 Native Hometown:    ${details.nativePlace}
@@ -92,8 +90,6 @@ Email Address:      ${details.email}
 WhatsApp Mobile:    ${details.whatsapp}
 Gender:             ${details.gender}
 Age:                ${details.age}
-Preferred Language: ${details.language}
-Class Mode:         ${details.classMode}
 Occupation:         ${details.occupation}
 Current Residence:  ${details.currentLocation}
 Native Hometown:    ${details.nativePlace}
@@ -343,14 +339,6 @@ Timestamp:     ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }
                 <tr style="border-bottom:1px solid #F3F4F6;">
                   <td style="padding:9px 0;color:#6B7280;font-weight:600;">🎂 Age &amp; Gender:</td>
                   <td style="padding:9px 0;color:#111827;font-weight:600;">${details.age || "N/A"} Years • ${details.gender || "Devotee"}</td>
-                </tr>
-                <tr style="border-bottom:1px solid #F3F4F6;">
-                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">🗣️ Preferred Language:</td>
-                  <td style="padding:9px 0;color:#111827;font-weight:600;">${details.language || "Hindi / English"}</td>
-                </tr>
-                <tr style="border-bottom:1px solid #F3F4F6;">
-                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">🏫 Preferred Class Mode:</td>
-                  <td style="padding:9px 0;color:#111827;font-weight:600;">${details.classMode || "Online"}</td>
                 </tr>
                 <tr style="border-bottom:1px solid #F3F4F6;">
                   <td style="padding:9px 0;color:#6B7280;font-weight:600;">💼 Occupation:</td>

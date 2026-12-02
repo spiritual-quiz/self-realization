@@ -18,8 +18,8 @@ export interface LMSEnrollmentRecord {
   whatsapp: string;
   gender: string;
   age: string;
-  language: string;
-  classMode: string;
+  language?: string;
+  classMode?: string;
   occupation: string;
   currentLocation: string;
   nativePlace: string;
