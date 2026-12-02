@@ -1767,27 +1767,42 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {lmsCoursesList.map((course) => (
-                    <div key={course.id} className="p-5 rounded-2xl border border-amber-200/80 bg-stone-50/60 space-y-3 flex flex-col justify-between">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">
+                  {lmsCoursesList.map((course) => {
+                    const resolvedThumb =
+                      resolveImageUrlByTag(course.thumbnail || course.image) ||
+                      course.thumbnail ||
+                      course.image ||
+                      "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png";
+                    return (
+                    <div key={course.id} className="rounded-2xl border border-amber-200/80 bg-stone-50/60 overflow-hidden flex flex-col justify-between shadow-xs">
+                      <div>
+                        <div className="relative w-full h-40 bg-slate-900 overflow-hidden">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={resolvedThumb}
+                            alt={course.title?.en || "LMS Course Thumbnail"}
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
+                          <span className="absolute top-2.5 left-2.5 text-[10px] font-black uppercase tracking-wider text-amber-200 bg-black/65 px-2 py-0.5 rounded-md border border-amber-400/30">
                             {course.level || "Beginner"} • {course.duration || "4 Hours"}
                           </span>
-                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-md ${course.isPaid ? "bg-amber-600 text-white" : "bg-emerald-600 text-white"}`}>
+                          <span className={`absolute top-2.5 right-2.5 text-[10px] font-black px-2 py-0.5 rounded-md ${course.isPaid ? "bg-amber-600 text-white" : "bg-emerald-600 text-white"}`}>
                             {course.isPaid ? (course.price || "Paid") : "Free Access"}
                           </span>
                         </div>
-                        <h3 className="text-sm font-bold text-gray-900 leading-snug">{course.title?.en}</h3>
-                        <p className="text-xs text-gray-600 line-clamp-2">{course.desc?.en}</p>
-                        <div className="text-[11px] text-gray-700 space-y-0.5 pt-1">
-                          {course.instructor && <p><span className="font-bold">Speaker:</span> {course.instructor}</p>}
-                          <p className="text-amber-900 font-semibold pt-0.5">
-                            {course.modules?.length || 0} Curriculum Sessions • {course.lessons || "Self-Paced"}
-                          </p>
+                        <div className="p-5 pb-3 space-y-2">
+                          <h3 className="text-sm font-bold text-gray-900 leading-snug">{course.title?.en}</h3>
+                          <p className="text-xs text-gray-600 line-clamp-2">{course.desc?.en}</p>
+                          <div className="text-[11px] text-gray-700 space-y-0.5 pt-1">
+                            {course.instructor && <p><span className="font-bold">Speaker:</span> {course.instructor}</p>}
+                            <p className="text-amber-900 font-semibold pt-0.5">
+                              {course.modules?.length || 0} Curriculum Sessions • {course.lessons || "Self-Paced"}
+                            </p>
+                          </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 pt-2 border-t border-gray-200">
+                      <div className="px-5 pb-5 pt-2 flex items-center gap-2 border-t border-gray-200">
                         <button
                           type="button"
                           onClick={() => handleOpenEditLms(course)}
@@ -1806,7 +1821,7 @@ export default function AdminDashboardPage() {
                         </button>
                       </div>
                     </div>
-                  ))}
+                  )})}
                 </div>
               </div>
             </div>
@@ -4723,14 +4738,17 @@ export default function AdminDashboardPage() {
 
             {/* Thumbnail & WhatsApp */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">LMS Thumbnail Image (Tag or URL)</label>
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-gray-700">LMS Thumbnail Image (Tag or URL)</label>
                 <div className="flex items-center gap-2">
                   <select
-                    value={lmsImage}
-                    onChange={(e) => setLmsImage(resolveImageUrlByTag(e.target.value))}
-                    className="px-2.5 py-2 rounded-xl border border-gray-200 text-xs bg-white font-mono"
+                    value={imageAssets.some((a) => a.name === lmsImage || a.url === lmsImage) ? (imageAssets.find((a) => a.url === lmsImage)?.name || lmsImage) : ""}
+                    onChange={(e) => {
+                      if (e.target.value) setLmsImage(resolveImageUrlByTag(e.target.value));
+                    }}
+                    className="px-2.5 py-2 rounded-xl border border-gray-200 text-xs bg-white font-mono max-w-[140px]"
                   >
+                    <option value="">-- Tag --</option>
                     {imageAssets.map((asset) => (
                       <option key={asset.id} value={asset.name}>
                         {asset.name}
@@ -4745,6 +4763,16 @@ export default function AdminDashboardPage() {
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
                   />
                 </div>
+                {lmsImage && (
+                  <div className="relative w-full h-28 rounded-xl overflow-hidden border border-amber-200 bg-slate-900">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={resolveImageUrlByTag(lmsImage) || lmsImage}
+                      alt="LMS Thumbnail Preview"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                )}
               </div>
 
               <div>
