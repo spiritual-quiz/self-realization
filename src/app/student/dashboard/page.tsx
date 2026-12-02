@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import LotusAccent from "@/components/devotional/LotusAccent";
 import { LMS_COURSES } from "@/lib/coursesData";
+import { resolveImageUrlByTag, fetchImageLibraryFromFirestore } from "@/lib/imageLibrary";
 import { db } from "@/lib/firebase/client";
 import { collection, getDocs, limit, query } from "firebase/firestore";
 import {
@@ -57,6 +58,7 @@ export default function StudentDashboardPage() {
     async function loadStudentDashboard(email: string) {
       setLoading(true);
       try {
+        await fetchImageLibraryFromFirestore().catch(() => {});
         const enrollments: LMSEnrollmentRecord[] = await fetchEnrollmentsByEmail(email);
 
         // Fetch courses from Firestore first, fallback to localStorage
@@ -202,20 +204,33 @@ export default function StudentDashboardPage() {
           </div>
         ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {enrolledCourses.map((c) => (
+          {enrolledCourses.map((c) => {
+            const thumbUrl =
+              resolveImageUrlByTag(c.thumbnail || c.image) ||
+              c.thumbnail ||
+              c.image ||
+              "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png";
+            return (
             <div
               key={c.id}
-              className="bg-white rounded-3xl p-6 border border-slate-200 hover:border-emerald-500/50 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-4"
+              className="bg-white rounded-3xl overflow-hidden border border-slate-200 hover:border-emerald-500/50 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
             >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="relative w-full h-44 bg-slate-900 overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={thumbUrl}
+                    alt={typeof c.title === "object" ? (c.title[language] || c.title.en || c.title.hi) : c.title}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
                   <span
-                    className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                    className={`absolute top-3 left-3 text-[11px] font-bold px-2.5 py-0.5 rounded-full border shadow-xs ${
                       c.enrollmentStatus === "approved"
-                        ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                        ? "bg-emerald-600 text-white border-emerald-400"
                         : c.enrollmentStatus === "rejected"
-                        ? "bg-rose-100 text-rose-800 border-rose-300"
-                        : "bg-amber-100 text-amber-900 border-amber-300"
+                        ? "bg-rose-600 text-white border-rose-400"
+                        : "bg-amber-500 text-white border-amber-300"
                     }`}
                   >
                     {c.enrollmentStatus === "approved"
@@ -224,12 +239,13 @@ export default function StudentDashboardPage() {
                       ? "❌ Declined"
                       : "⏳ Pending Approval"}
                   </span>
-                  <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-emerald-600" />
+                  <span className="absolute bottom-2.5 right-3 text-[11px] font-bold text-white bg-black/65 px-2.5 py-0.5 rounded-md flex items-center gap-1">
+                    <Clock className="w-3 h-3 text-emerald-300" />
                     {c.duration || "Self-Paced"}
                   </span>
                 </div>
 
+                <div className="p-6 pb-4 space-y-3">
                 <h3 className="text-base sm:text-lg font-black text-slate-900 line-clamp-2">
                   {typeof c.title === "object" ? (c.title[language] || c.title.en || c.title.hi) : c.title}
                 </h3>
@@ -254,10 +270,11 @@ export default function StudentDashboardPage() {
                     {c.completedCount} of {c.totalLessons} {language === "hi" ? "सत्र उत्तीर्ण (70%+)" : "Sessions Passed (70%+)"}
                   </p>
                 </div>
+                </div>
               </div>
 
               {/* Action Button */}
-              <div className="pt-3 border-t border-slate-100">
+              <div className="px-6 pb-6 pt-3 border-t border-slate-100">
                 {c.enrollmentStatus === "approved" ? (
                   <Link
                     href={`/courses/${c.id}`}
@@ -275,7 +292,7 @@ export default function StudentDashboardPage() {
                 )}
               </div>
             </div>
-          ))}
+          )})}
         </div>
         )}
       </div>
