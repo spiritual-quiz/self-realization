@@ -152,8 +152,15 @@ export default function AboutPage() {
 
       {/* Srila Prabhupada Dedication Banner */}
       <div className="bg-gradient-to-r from-amber-950 via-stone-900 to-amber-950 rounded-3xl p-8 sm:p-12 text-white border border-amber-800 shadow-xl flex flex-col md:flex-row items-center gap-8">
-        <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-amber-600/30 border-2 border-amber-400/50 flex items-center justify-center shrink-0 text-amber-300 font-serif text-4xl">
-          ॐ
+        <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-amber-500/20 border-2 border-amber-400/60 flex items-center justify-center shrink-0 p-2.5 shadow-lg overflow-hidden">
+          <div className="relative w-full h-full">
+            <Image
+              src="/images/logo.png"
+              alt="SelfRealization Logo"
+              fill
+              className="object-contain drop-shadow-md"
+            />
+          </div>
         </div>
         <div className="space-y-3 text-center md:text-left">
           <span className="text-xs uppercase tracking-widest text-amber-400 font-bold">
