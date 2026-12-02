@@ -23,8 +23,6 @@ import {
   RotateCcw,
   Menu,
   X,
-  Globe,
-  MapPin,
   MessageCircle
 } from "lucide-react";
 import LotusAccent from "@/components/devotional/LotusAccent";
@@ -197,7 +195,7 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-emerald-100">
                 <div>
                   <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200">
-                    {course.mode || "Online & Offline (Hybrid)"}
+                    {language === "hi" ? "स्व-गति ई-लर्निंग पाठ्यक्रम" : "Self-Paced E-Learning LMS"}
                   </span>
                   <h2 className="text-lg sm:text-xl font-black text-slate-900 mt-1">
                     {course.title[language] || course.title.en}
@@ -216,29 +214,29 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
                 </a>
               </div>
 
-              {/* Mode, Timing & Classroom Details */}
+              {/* LMS Course Summary: Level, Duration & Certificate */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-700">
                 <div className="flex items-center gap-2 bg-white/80 p-2.5 rounded-xl border border-slate-200">
-                  <Globe className="w-4 h-4 text-sky-600 shrink-0" />
+                  <BookOpen className="w-4 h-4 text-sky-600 shrink-0" />
                   <div>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase">Class Mode</p>
-                    <p className="font-bold text-slate-900 truncate">{course.mode || "Online & Offline"}</p>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase">Difficulty Level</p>
+                    <p className="font-bold text-slate-900 truncate">{course.level || "Beginner"}</p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 bg-white/80 p-2.5 rounded-xl border border-slate-200">
                   <Clock className="w-4 h-4 text-amber-600 shrink-0" />
                   <div>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase">Class Timing</p>
-                    <p className="font-bold text-slate-900 truncate">{course.timing || "Every Sunday 10:00 AM IST"}</p>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase">Duration & Lessons</p>
+                    <p className="font-bold text-slate-900 truncate">{course.duration || "4 Hours"} • {course.lessons.length} Sessions</p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 bg-white/80 p-2.5 rounded-xl border border-slate-200">
-                  <MapPin className="w-4 h-4 text-rose-600 shrink-0" />
+                  <Award className="w-4 h-4 text-emerald-600 shrink-0" />
                   <div>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase">Room & Venue</p>
-                    <p className="font-bold text-slate-900 truncate">{course.roomNumber ? `${course.roomNumber}, ` : ""}{course.venue || "ISKCON Mandir"}</p>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase">Certification</p>
+                    <p className="font-bold text-slate-900 truncate">Certificate Course</p>
                   </div>
                 </div>
               </div>

@@ -16,8 +16,6 @@ import {
   FileText,
   Lock,
   ArrowRight,
-  Globe,
-  MapPin,
   MessageCircle
 } from "lucide-react";
 import LotusAccent from "@/components/devotional/LotusAccent";
@@ -260,32 +258,19 @@ export default function CoursesCataloguePage() {
                           : "bg-emerald-600 text-white"
                       }`}
                     >
-                      {c.isPaid ? "PAID" : "FREE"}
+                      {c.isPaid ? (c.price || "PAID") : "FREE"}
                     </span>
                   </div>
 
-                  {/* Mode: Online, Offline, or Both */}
-                  <div className="flex items-center gap-1.5 text-xs text-sky-800 font-bold bg-sky-50 px-2.5 py-1 rounded-lg border border-sky-200">
-                    <Globe className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                    <span className="truncate"><strong>Mode:</strong> {c.mode || "Online & Offline (Hybrid)"}</span>
-                  </div>
-
-                  {/* Timing & Venue / Room Number Details */}
-                  <div className="space-y-1 text-xs text-slate-700 bg-amber-50/40 p-2.5 rounded-xl border border-amber-200/70">
-                    <div className="flex items-center gap-1.5 font-medium">
+                  {/* Self-Paced LMS Meta: Duration & Access */}
+                  <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-100">
+                    <span className="flex items-center gap-1.5 text-slate-600 font-semibold">
                       <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                      <span className="truncate"><strong>Timing:</strong> {c.timing || "Every Sunday: 10:00 AM – 11:30 AM IST"}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 font-medium">
-                      <MapPin className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                      <span className="truncate"><strong>Venue:</strong> {c.venue || "ISKCON Mandir"}, <strong className="text-amber-900">{c.roomNumber || "Room 108"}</strong></span>
-                    </div>
-                  </div>
-
-                  {/* Hours & Self-Paced Access Row */}
-                  <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
-                    <span className="text-slate-500 font-semibold">{c.duration || "4 Hours"}</span>
-                    <span className="text-sky-600 font-bold">Start: {c.startDate || "Immediate Access"}</span>
+                      <span>{c.duration || "4 Hours"}</span>
+                    </span>
+                    <span className="text-emerald-700 font-bold">
+                      {language === "hi" ? "स्व-गति (Self-Paced)" : "Self-Paced Access"}
+                    </span>
                   </div>
 
                   {/* Certificate Badge */}
@@ -320,11 +305,9 @@ export default function CoursesCataloguePage() {
                       image: resolveImageUrlByTag(c.thumbnail || c.image) || c.thumbnail || c.image,
                       isPaid: !!c.isPaid,
                       price: c.price,
-                      date: c.startDate || c.timing || "Immediate Access",
-                      time: c.timing || "Self-Paced / Weekly",
-                      mode: c.mode || "Online & Offline (Hybrid)",
-                      venue: c.venue || "ISKCON Mandir",
-                      roomNumber: c.roomNumber || "Room 108",
+                      date: c.duration || "4 Hours",
+                      time: c.lessons || (c.modules ? `${c.modules.length} Lessons` : "Self-Paced"),
+                      mode: "Self-Paced E-Learning",
                       whatsappGroupUrl: c.whatsappGroupUrl || "https://chat.whatsapp.com/SelfRealizationGita",
                       instructor: c.instructor || "ISKCON NVCC Scholars",
                       hours: c.duration || "4 Hours"

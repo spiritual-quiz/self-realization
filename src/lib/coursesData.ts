@@ -40,10 +40,6 @@ export interface LMSCourse {
   isPaid: boolean;
   instructor: string;
   thumbnail: string;
-  mode?: string;
-  timing?: string;
-  venue?: string;
-  roomNumber?: string;
   whatsappGroupUrl?: string;
   lessons: CourseLesson[];
   assessment: CourseQuizQuestion[];
@@ -101,10 +97,6 @@ export function getCourseById(id: string): LMSCourse | undefined {
             isPaid: match.isPaid || false,
             instructor: match.instructor || "ISKCON NVCC Scholars",
             thumbnail: resolveImageUrlByTag(match.thumbnail || match.image) || "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png",
-            mode: match.mode || "Online & Offline (Hybrid)",
-            timing: match.timing || "Every Sunday: 10:00 AM – 11:30 AM IST",
-            venue: match.venue || "Sri Sri Radha Vrindavanchandra Mandir",
-            roomNumber: match.roomNumber || "Room 108",
             whatsappGroupUrl: match.whatsappGroupUrl || "https://chat.whatsapp.com/SelfRealizationGita",
             lessons: lessonsList,
             assessment: match.assessment || [

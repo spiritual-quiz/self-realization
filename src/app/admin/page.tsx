@@ -351,11 +351,6 @@ export default function AdminDashboardPage() {
   const [lmsLevel, setLmsLevel] = useState("Beginner");
   const [lmsDuration, setLmsDuration] = useState("4 Hours");
   const [lmsLessons, setLmsLessons] = useState("6 Lessons");
-  const [lmsTiming, setLmsTiming] = useState("Every Sunday: 10:00 AM – 11:30 AM IST");
-  const [lmsStartDate, setLmsStartDate] = useState("Immediate Access");
-  const [lmsMode, setLmsMode] = useState("Online & Offline (Hybrid)");
-  const [lmsVenue, setLmsVenue] = useState("ISKCON Mandir");
-  const [lmsRoomNumber, setLmsRoomNumber] = useState("Room 108");
   const [lmsIsPaid, setLmsIsPaid] = useState(false);
   const [lmsPrice, setLmsPrice] = useState("Free Access");
   const [lmsImage, setLmsImage] = useState("bhakti-vaibhava");
@@ -952,11 +947,6 @@ export default function AdminDashboardPage() {
     setLmsLevel("Beginner");
     setLmsDuration("4 Hours");
     setLmsLessons("1 Lesson");
-    setLmsTiming("Every Sunday: 10:00 AM – 11:30 AM IST");
-    setLmsStartDate("Immediate Access");
-    setLmsMode("Online & Offline (Hybrid)");
-    setLmsVenue("ISKCON Mandir");
-    setLmsRoomNumber("Room 108");
     setLmsIsPaid(false);
     setLmsPrice("Free Access");
     setLmsImage("bhakti-vaibhava");
@@ -975,11 +965,6 @@ export default function AdminDashboardPage() {
     setLmsLevel(c.level || "Beginner");
     setLmsDuration(c.duration || "4 Hours");
     setLmsLessons(c.lessons || (c.modules ? `${c.modules.length} Lessons` : "6 Lessons"));
-    setLmsTiming(c.timing || "Every Sunday: 10:00 AM – 11:30 AM IST");
-    setLmsStartDate(c.startDate || "Immediate Access");
-    setLmsMode(c.mode || "Online & Offline (Hybrid)");
-    setLmsVenue(c.venue || "ISKCON Mandir");
-    setLmsRoomNumber(c.roomNumber || "Room 108");
     setLmsIsPaid(Boolean(c.isPaid));
     setLmsPrice(c.price || "Free Access");
     setLmsImage(c.thumbnail || c.image || "bhakti-vaibhava");
@@ -1036,11 +1021,6 @@ export default function AdminDashboardPage() {
       level: lmsLevel,
       duration: lmsDuration.trim() || "4 Hours",
       lessons: lmsLessons.trim() || `${validModules.length || 1} Lessons`,
-      timing: lmsTiming.trim() || "Every Sunday: 10:00 AM – 11:30 AM IST",
-      startDate: lmsStartDate.trim() || "Immediate Access",
-      mode: lmsMode.trim() || "Online & Offline (Hybrid)",
-      venue: lmsVenue.trim() || "ISKCON Mandir",
-      roomNumber: lmsRoomNumber.trim() || "Room 108",
       isPaid: lmsIsPaid,
       price: lmsIsPaid ? (lmsPrice.trim() || "₹499") : "Free Access",
       image: resolvedImage,
@@ -1802,12 +1782,8 @@ export default function AdminDashboardPage() {
                         <p className="text-xs text-gray-600 line-clamp-2">{course.desc?.en}</p>
                         <div className="text-[11px] text-gray-700 space-y-0.5 pt-1">
                           {course.instructor && <p><span className="font-bold">Speaker:</span> {course.instructor}</p>}
-                          {course.timing && <p><span className="font-bold">Timing:</span> {course.timing}</p>}
-                          {(course.venue || course.roomNumber) && (
-                            <p><span className="font-bold">Venue:</span> {course.venue || "ISKCON Mandir"}{course.roomNumber ? `, ${course.roomNumber}` : ""}</p>
-                          )}
                           <p className="text-amber-900 font-semibold pt-0.5">
-                            {course.modules?.length || 0} Curriculum Sessions • {course.mode || "Online & Offline (Hybrid)"}
+                            {course.modules?.length || 0} Curriculum Sessions • {course.lessons || "Self-Paced"}
                           </p>
                         </div>
                       </div>
@@ -4548,9 +4524,9 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
-            {/* Instructor, Level, Duration, Lessons */}
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <div className="sm:col-span-2">
+            {/* Instructor, Level, Duration & Lesson Count */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">Instructor / Speaker</label>
                 <input
                   type="text"
@@ -4572,6 +4548,9 @@ export default function AdminDashboardPage() {
                   <option value="Advanced">Advanced</option>
                 </select>
               </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">Total Duration</label>
                 <input
@@ -4579,66 +4558,6 @@ export default function AdminDashboardPage() {
                   value={lmsDuration}
                   onChange={(e) => setLmsDuration(e.target.value)}
                   placeholder="e.g. 4 Hours"
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
-                />
-              </div>
-            </div>
-
-            {/* Timings, Start Schedule & Mode */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Class Timing</label>
-                <input
-                  type="text"
-                  value={lmsTiming}
-                  onChange={(e) => setLmsTiming(e.target.value)}
-                  placeholder="e.g. Every Sunday: 10:00 AM – 11:30 AM IST"
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Start Date / Access</label>
-                <input
-                  type="text"
-                  value={lmsStartDate}
-                  onChange={(e) => setLmsStartDate(e.target.value)}
-                  placeholder="e.g. Immediate Access / Dec 17"
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Attendance Mode</label>
-                <select
-                  value={lmsMode}
-                  onChange={(e) => setLmsMode(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-white"
-                >
-                  <option value="Online & Offline (Hybrid)">Online & Offline (Hybrid)</option>
-                  <option value="Online Only (Self-Paced)">Online Only (Self-Paced)</option>
-                  <option value="Offline Only">Offline Only</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Venue, Room Number & Lesson Count */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Conducting Venue</label>
-                <input
-                  type="text"
-                  value={lmsVenue}
-                  onChange={(e) => setLmsVenue(e.target.value)}
-                  placeholder="e.g. ISKCON Mandir"
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Room Number Details</label>
-                <input
-                  type="text"
-                  value={lmsRoomNumber}
-                  onChange={(e) => setLmsRoomNumber(e.target.value)}
-                  placeholder="e.g. Room 108"
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
                 />
               </div>

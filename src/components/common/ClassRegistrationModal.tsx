@@ -55,6 +55,8 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
 
   if (!classItem) return null;
 
+  const isLmsCourse = classItem.mode === "Self-Paced E-Learning";
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName || !phone) return;
@@ -146,7 +148,9 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
           
           <div className="flex items-center gap-2 mb-1.5">
             <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-              {classItem.isPaid ? (language === "hi" ? "विशेष सेमिनार" : "Masterclass") : (language === "hi" ? "100% निःशुल्क कक्षा" : "100% Free Class")}
+              {isLmsCourse
+                ? (classItem.isPaid ? (language === "hi" ? "प्रमाणित ई-लर्निंग पाठ्यक्रम" : "Certified E-Learning") : (language === "hi" ? "निःशुल्क ई-लर्निंग पाठ्यक्रम" : "Free Self-Paced LMS"))
+                : (classItem.isPaid ? (language === "hi" ? "विशेष सेमिनार" : "Masterclass") : (language === "hi" ? "100% निःशुल्क कक्षा" : "100% Free Class"))}
             </span>
           </div>
 
@@ -196,7 +200,7 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
                 </div>
                 <div className="flex justify-between">
                   <span className="font-semibold">{language === "hi" ? "प्रारूप:" : "Mode:"}</span>
-                  <span className="capitalize">{preferredMode.replace("_", " ")}</span>
+                  <span className="capitalize">{isLmsCourse ? "Self-Paced E-Learning" : preferredMode.replace("_", " ")}</span>
                 </div>
                 {classItem.venue && (
                   <div className="flex justify-between">
@@ -310,6 +314,7 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
                 />
               </div>
 
+              {!isLmsCourse && (
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-gray-700 uppercase">
                   {language === "hi" ? "उपस्थिति का माध्यम" : "Preferred Attendance Mode"}
@@ -339,6 +344,7 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
                   </button>
                 </div>
               </div>
+              )}
 
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-gray-700 uppercase flex items-center gap-1.5">
