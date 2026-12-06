@@ -298,21 +298,19 @@ export default function StudentDashboardPage() {
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
-                  <span
-                    className={`absolute top-3 left-3 text-[11px] font-bold px-2.5 py-0.5 rounded-full border shadow-xs ${
-                      c.enrollmentStatus === "approved"
-                        ? "bg-emerald-600 text-white border-emerald-400"
-                        : c.enrollmentStatus === "rejected"
-                        ? "bg-rose-600 text-white border-rose-400"
-                        : "bg-amber-500 text-white border-amber-300"
-                    }`}
-                  >
-                    {c.enrollmentStatus === "approved"
-                      ? "✅ Approved"
-                      : c.enrollmentStatus === "rejected"
-                      ? "❌ Declined"
-                      : "⏳ Pending Approval"}
-                  </span>
+                  {c.enrollmentStatus !== "approved" && (
+                    <span
+                      className={`absolute top-3 left-3 text-[11px] font-bold px-2.5 py-0.5 rounded-full border shadow-xs ${
+                        c.enrollmentStatus === "rejected"
+                          ? "bg-rose-600 text-white border-rose-400"
+                          : "bg-amber-500 text-white border-amber-300"
+                      }`}
+                    >
+                      {c.enrollmentStatus === "rejected"
+                        ? "❌ Declined"
+                        : "⏳ Pending Approval"}
+                    </span>
+                  )}
                   <span className="absolute bottom-2.5 right-3 text-[11px] font-bold text-white bg-black/65 px-2.5 py-0.5 rounded-md flex items-center gap-1">
                     <Clock className="w-3 h-3 text-emerald-300" />
                     {c.duration || "Self-Paced"}
