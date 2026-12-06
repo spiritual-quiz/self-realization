@@ -92,7 +92,8 @@ import {
   DEFAULT_LMS_LANGUAGES,
   getStoredLmsLanguages,
   fetchLmsLanguagesFromFirestore,
-  saveLmsLanguages
+  saveLmsLanguages,
+  sanitizeLmsLanguages
 } from "@/lib/lmsLanguages";
 import { DEFAULT_SYSTEM_QUIZZES, SystemQuiz } from "@/lib/defaultQuizzes";
 import { db } from "@/lib/firebase/client";
@@ -372,6 +373,8 @@ export default function AdminDashboardPage() {
   const [lmsLanguages, setLmsLanguages] = useState<string[]>(() => getStoredLmsLanguages());
   const [selectedAdminLmsLang, setSelectedAdminLmsLang] = useState<string>("English");
   const [newLmsLangInput, setNewLmsLangInput] = useState("");
+  const [lmsLangFeedback, setLmsLangFeedback] = useState<string | null>(null);
+  const newLmsLangInputRef = useRef<HTMLInputElement | null>(null);
   const [showLmsModal, setShowLmsModal] = useState(false);
   const [editingLmsId, setEditingLmsId] = useState<string | null>(null);
   const [lmsCourseLanguage, setLmsCourseLanguage] = useState<string>("English");
@@ -1011,23 +1014,53 @@ export default function AdminDashboardPage() {
 
   // --- LMS LANGUAGES HANDLERS ---
   const handleAddLmsLanguage = async () => {
-    const trimmed = newLmsLangInput.trim();
-    if (!trimmed) return;
-    const formatted = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
-    const updated = await saveLmsLanguages([...lmsLanguages, formatted]);
-    setLmsLanguages(updated);
+    let candidate = newLmsLangInput.trim();
+    if (!candidate) {
+      if (typeof window !== "undefined") {
+        const prompted = window.prompt("Enter new course language name (e.g. Marathi, Telugu, Bengali):", "");
+        if (!prompted || !prompted.trim()) {
+          newLmsLangInputRef.current?.focus();
+          setLmsLangFeedback("Please type a language name to add.");
+          setTimeout(() => setLmsLangFeedback(null), 3000);
+          return;
+        }
+        candidate = prompted.trim();
+      } else {
+        return;
+      }
+    }
+
+    const formatted = candidate.charAt(0).toUpperCase() + candidate.slice(1);
+    const existing = lmsLanguages.find((l) => l.toLowerCase() === formatted.toLowerCase());
+    if (existing) {
+      setSelectedAdminLmsLang(existing);
+      setNewLmsLangInput("");
+      setLmsLangFeedback(`Switched to "${existing}" (already added).`);
+      setTimeout(() => setLmsLangFeedback(null), 3000);
+      return;
+    }
+
+    const nextList = sanitizeLmsLanguages([...lmsLanguages, formatted]);
+    // Update UI & localStorage immediately so the tab appears instantaneously
+    setLmsLanguages(nextList);
     setSelectedAdminLmsLang(formatted);
     setNewLmsLangInput("");
+    setLmsLangFeedback(`Added "${formatted}" language tab!`);
+    setTimeout(() => setLmsLangFeedback(null), 3000);
     broadcastCatalogChange("courses", "save", "languages");
+
+    // Persist in background without blocking the UI
+    void saveLmsLanguages(nextList);
   };
 
   const handleRemoveLmsLanguage = async (lang: string) => {
     if (DEFAULT_LMS_LANGUAGES.includes(lang)) return;
     if (!confirm(`Remove custom language tab "${lang}"? Courses already created will still remain accessible if switched.`)) return;
-    const updated = await saveLmsLanguages(lmsLanguages.filter((l) => l !== lang));
-    setLmsLanguages(updated);
+    const nextList = sanitizeLmsLanguages(lmsLanguages.filter((l) => l !== lang));
+    setLmsLanguages(nextList);
     if (selectedAdminLmsLang === lang) setSelectedAdminLmsLang("English");
     broadcastCatalogChange("courses", "save", "languages");
+    void saveLmsLanguages(nextList);
   };
 
   // --- LMS COURSES HANDLERS ---
@@ -2158,21 +2191,35 @@ export default function AdminDashboardPage() {
                   </div>
 
                   {/* Add Custom Language Input */}
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      value={newLmsLangInput}
-                      onChange={(e) => setNewLmsLangInput(e.target.value)}
-                      placeholder="Add language (e.g. Marathi)"
-                      className="px-3 py-1.5 rounded-xl border border-amber-300 text-xs bg-white w-44"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddLmsLanguage}
-                      className="px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-black text-white text-xs font-bold cursor-pointer shrink-0"
-                    >
-                      + Add Language
-                    </button>
+                  <div className="flex flex-col items-end gap-1">
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        ref={newLmsLangInputRef}
+                        type="text"
+                        value={newLmsLangInput}
+                        onChange={(e) => setNewLmsLangInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddLmsLanguage();
+                          }
+                        }}
+                        placeholder="Add language (e.g. Marathi)"
+                        className="px-3 py-1.5 rounded-xl border border-amber-300 focus:border-emerald-500 outline-none text-xs bg-white w-44"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddLmsLanguage}
+                        className="px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-black text-white text-xs font-bold cursor-pointer shrink-0 transition-colors"
+                      >
+                        + Add Language
+                      </button>
+                    </div>
+                    {lmsLangFeedback && (
+                      <span className="text-[11px] font-bold text-emerald-700 px-1">
+                        {lmsLangFeedback}
+                      </span>
+                    )}
                   </div>
                 </div>
 
