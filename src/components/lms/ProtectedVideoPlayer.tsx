@@ -98,6 +98,7 @@ export default function ProtectedVideoPlayer({
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolume] = useState(100);
   const [playbackRate, setPlaybackRate] = useState(1);
+  const [subtitlesEnabled, setSubtitlesEnabled] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Attendance & Anti-Skip Notices
@@ -160,6 +161,7 @@ export default function ProtectedVideoPlayer({
     setIsPlaying(false);
     setIsEnded(false);
     setIsReady(false);
+    setSubtitlesEnabled(false);
     setCurrentTime(0);
     setDuration(0);
     setMaxWatchedTime(initialMaxWatchedTime);
@@ -249,6 +251,7 @@ export default function ProtectedVideoPlayer({
           modestbranding: 1,
           rel: 0,
           iv_load_policy: 3,
+          cc_load_policy: 0,
           fs: 0,
           playsinline: 1,
           origin: typeof window !== "undefined" ? window.location.origin : undefined,
@@ -522,6 +525,31 @@ export default function ProtectedVideoPlayer({
     } catch (e) {}
   };
 
+  const toggleSubtitles = () => {
+    const player = playerInstanceRef.current;
+    if (!player || !isReady) return;
+    const nextState = !subtitlesEnabled;
+    setSubtitlesEnabled(nextState);
+    try {
+      if (nextState) {
+        player.loadModule?.("captions");
+        setTimeout(() => {
+          try {
+            const tracks = player.getOption?.("captions", "tracklist");
+            if (Array.isArray(tracks) && tracks.length > 0) {
+              player.setOption?.("captions", "track", {
+                languageCode: tracks[0].languageCode,
+              });
+            }
+          } catch (err) {}
+        }, 250);
+      } else {
+        player.setOption?.("captions", "track", {});
+        player.unloadModule?.("captions");
+      }
+    } catch (e) {}
+  };
+
   const toggleFullscreen = async () => {
     if (!outerContainerRef.current) return;
     try {
@@ -582,8 +610,8 @@ export default function ProtectedVideoPlayer({
               title={isPlaying ? "Click to Pause" : "Click to Play"}
             />
 
-            {/* Top Badges: Watch Progress + Protected Watermark */}
-            <div className="absolute top-3 left-3 right-3 z-30 pointer-events-none flex items-center justify-between gap-2">
+            {/* Top Badge: Watch Progress */}
+            <div className="absolute top-3 left-3 z-30 pointer-events-none flex items-center gap-2">
               <div className="px-2.5 py-1 rounded-full bg-black/65 border border-emerald-400/40 text-[10px] font-black text-emerald-200 flex items-center gap-1.5 backdrop-blur-xs">
                 {videoCompleted ? (
                   <>
@@ -596,11 +624,6 @@ export default function ProtectedVideoPlayer({
                     <span>Watched: {watchedPct}% (95% unlocks quiz)</span>
                   </>
                 )}
-              </div>
-
-              <div className="hidden sm:flex px-2.5 py-1 rounded-full bg-black/55 border border-amber-400/30 text-[10px] font-bold text-amber-200/80 items-center gap-1 backdrop-blur-xs">
-                <Lock className="w-3 h-3 text-amber-400" />
-                <span className="max-w-[160px] truncate">{studentEmail || "Protected LMS"}</span>
               </div>
             </div>
 
@@ -777,6 +800,21 @@ export default function ProtectedVideoPlayer({
                   className="hidden sm:block w-16 accent-amber-500 h-1 bg-stone-700 rounded-lg cursor-pointer"
                 />
               </div>
+
+              {/* Subtitles / Closed Captions Toggle */}
+              <button
+                type="button"
+                onClick={toggleSubtitles}
+                disabled={!isReady}
+                className={`px-2 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-colors border ${
+                  subtitlesEnabled
+                    ? "bg-amber-600 text-white border-amber-400"
+                    : "bg-stone-800 hover:bg-stone-700 text-stone-300 border-transparent"
+                }`}
+                title={subtitlesEnabled ? "Subtitles ON (Click to turn OFF)" : "Subtitles OFF (Click to turn ON)"}
+              >
+                CC
+              </button>
 
               {/* Speed */}
               <button
