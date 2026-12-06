@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
@@ -133,6 +133,33 @@ export default function StudentDashboardPage() {
     return () => unsub();
   }, [router]);
 
+  // Only expose language tabs for languages this student actually registered for
+  const registeredLanguages = useMemo(() => {
+    const seen = new Map<string, string>();
+    enrolledCourses.forEach((c) => {
+      const lang = (c.courseLanguage || "English").trim() || "English";
+      const key = lang.toLowerCase();
+      if (!seen.has(key)) seen.set(key, lang);
+    });
+    const ordered = lmsLanguages.filter((l) => seen.has(l.toLowerCase()));
+    seen.forEach((origLang, key) => {
+      if (!ordered.some((o) => o.toLowerCase() === key)) {
+        ordered.push(origLang);
+      }
+    });
+    return ordered;
+  }, [enrolledCourses, lmsLanguages]);
+
+  useEffect(() => {
+    if (registeredLanguages.length === 0) return;
+    const stillValid = registeredLanguages.some(
+      (l) => l.toLowerCase() === selectedCourseLang.toLowerCase()
+    );
+    if (!stillValid) {
+      setSelectedCourseLang(registeredLanguages[0]);
+    }
+  }, [registeredLanguages, selectedCourseLang]);
+
   const handleLogout = () => {
     localStorage.removeItem("sr_student_session");
     router.push("/login");
@@ -192,36 +219,38 @@ export default function StudentDashboardPage() {
             <span>{language === "hi" ? "मेरे अध्ययनरत पाठ्यक्रम" : "My Enrolled Courses & Progress"}</span>
           </h2>
 
-          {/* Horizontal Language Filter Menu (English | Hindi | Custom) */}
-          <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-white border border-emerald-500/30 shadow-xs">
-            {lmsLanguages.map((langOpt) => {
-              const langCount = enrolledCourses.filter(
-                (c) => (c.courseLanguage || "English").toLowerCase() === langOpt.toLowerCase()
-              ).length;
-              const isSelected = selectedCourseLang.toLowerCase() === langOpt.toLowerCase();
-              return (
-                <button
-                  key={langOpt}
-                  type="button"
-                  onClick={() => setSelectedCourseLang(langOpt)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
-                    isSelected
-                      ? "bg-emerald-600 text-white shadow-sm"
-                      : "text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
-                  }`}
-                >
-                  <span>{langOpt}</span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded-full ${
-                      isSelected ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
+          {/* Horizontal Language Filter Menu — restricted strictly to registered course language(s) */}
+          {registeredLanguages.length > 0 && (
+            <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-white border border-emerald-500/30 shadow-xs">
+              {registeredLanguages.map((langOpt) => {
+                const langCount = enrolledCourses.filter(
+                  (c) => (c.courseLanguage || "English").toLowerCase() === langOpt.toLowerCase()
+                ).length;
+                const isSelected = selectedCourseLang.toLowerCase() === langOpt.toLowerCase();
+                return (
+                  <button
+                    key={langOpt}
+                    type="button"
+                    onClick={() => setSelectedCourseLang(langOpt)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
+                      isSelected
+                        ? "bg-emerald-600 text-white shadow-sm"
+                        : "text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
                     }`}
                   >
-                    {langCount}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                    <span>{langOpt}</span>
+                    <span
+                      className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                        isSelected ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      {langCount}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {loading ? (

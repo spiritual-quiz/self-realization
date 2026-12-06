@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { 
@@ -126,6 +126,41 @@ export default function CoursesCataloguePage() {
     return val[language] || val.en || val.hi || "";
   };
 
+  // Restrict visible language options:
+  // - If student is logged in and registered for courses, show ONLY their registered language(s)
+  // - Otherwise (visitor browsing), show ONLY languages that have at least one published course
+  const visibleCourseLanguages = useMemo(() => {
+    if (studentEnrollments.length > 0) {
+      const regMap = new Map<string, string>();
+      studentEnrollments.forEach((enr) => {
+        const matched = courses.find((c) => c.id === enr.courseId);
+        const lang = (enr.courseLanguage || matched?.courseLanguage || "English").trim() || "English";
+        const key = lang.toLowerCase();
+        if (!regMap.has(key)) regMap.set(key, lang);
+      });
+      const ordered = lmsLanguages.filter((l) => regMap.has(l.toLowerCase()));
+      regMap.forEach((origLang, key) => {
+        if (!ordered.some((o) => o.toLowerCase() === key)) ordered.push(origLang);
+      });
+      return ordered;
+    }
+
+    const availableSet = new Set(
+      courses.map((c) => (c.courseLanguage || "English").trim().toLowerCase())
+    );
+    return lmsLanguages.filter((l) => availableSet.has(l.toLowerCase()));
+  }, [studentEnrollments, courses, lmsLanguages]);
+
+  useEffect(() => {
+    if (visibleCourseLanguages.length === 0) return;
+    const stillValid = visibleCourseLanguages.some(
+      (l) => l.toLowerCase() === selectedCourseLang.toLowerCase()
+    );
+    if (!stillValid) {
+      setSelectedCourseLang(visibleCourseLanguages[0]);
+    }
+  }, [visibleCourseLanguages, selectedCourseLang]);
+
   const coursesInSelectedLang = courses.filter(
     (c) => (c.courseLanguage || "English").toLowerCase() === selectedCourseLang.toLowerCase()
   );
@@ -162,38 +197,40 @@ export default function CoursesCataloguePage() {
         <LotusAccent className="my-2" />
       </div>
 
-      {/* Horizontal Course Language Menu (English | Hindi | Added Languages) */}
-      <div className="flex flex-wrap items-center justify-center gap-2 max-w-4xl mx-auto">
-        <div className="inline-flex flex-wrap items-center justify-center gap-1.5 p-1.5 rounded-2xl bg-white border-2 border-amber-300 shadow-sm">
-          {lmsLanguages.map((langOption) => {
-            const langCount = courses.filter(
-              (c) => (c.courseLanguage || "English").toLowerCase() === langOption.toLowerCase()
-            ).length;
-            const isSelected = selectedCourseLang.toLowerCase() === langOption.toLowerCase();
-            return (
-              <button
-                key={langOption}
-                type="button"
-                onClick={() => setSelectedCourseLang(langOption)}
-                className={`px-5 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 ${
-                  isSelected
-                    ? "bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-md"
-                    : "text-slate-700 hover:bg-amber-50 hover:text-amber-900"
-                }`}
-              >
-                <span>{langOption}</span>
-                <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-black ${
-                    isSelected ? "bg-white/25 text-white" : "bg-amber-100 text-amber-900"
+      {/* Horizontal Course Language Menu — shows only registered / active course languages */}
+      {visibleCourseLanguages.length > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-2 max-w-4xl mx-auto">
+          <div className="inline-flex flex-wrap items-center justify-center gap-1.5 p-1.5 rounded-2xl bg-white border-2 border-amber-300 shadow-sm">
+            {visibleCourseLanguages.map((langOption) => {
+              const langCount = courses.filter(
+                (c) => (c.courseLanguage || "English").toLowerCase() === langOption.toLowerCase()
+              ).length;
+              const isSelected = selectedCourseLang.toLowerCase() === langOption.toLowerCase();
+              return (
+                <button
+                  key={langOption}
+                  type="button"
+                  onClick={() => setSelectedCourseLang(langOption)}
+                  className={`px-5 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-2 ${
+                    isSelected
+                      ? "bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-md"
+                      : "text-slate-700 hover:bg-amber-50 hover:text-amber-900"
                   }`}
                 >
-                  {langCount}
-                </span>
-              </button>
-            );
-          })}
+                  <span>{langOption}</span>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full font-black ${
+                      isSelected ? "bg-white/25 text-white" : "bg-amber-100 text-amber-900"
+                    }`}
+                  >
+                    {langCount}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Search and Category Filter Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 max-w-4xl mx-auto">

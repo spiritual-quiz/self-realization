@@ -44,7 +44,9 @@ import {
   Filter,
   Phone,
   CalendarDays,
-  ShieldCheck
+  ShieldCheck,
+  CheckSquare,
+  Square
 } from "lucide-react";
 import {
   fetchAllLMSEnrollments,
@@ -94,7 +96,7 @@ import {
 } from "@/lib/lmsLanguages";
 import { DEFAULT_SYSTEM_QUIZZES, SystemQuiz } from "@/lib/defaultQuizzes";
 import { db } from "@/lib/firebase/client";
-import { collection, getDocs, addDoc, doc, setDoc, deleteDoc, query, limit, updateDoc, onSnapshot } from "firebase/firestore";
+import { collection, getDocs, addDoc, doc, setDoc, deleteDoc, query, limit, updateDoc, onSnapshot, writeBatch } from "firebase/firestore";
 import { broadcastCatalogChange, markCourseDeleted, markQuizDeleted, getDeletedCourseIds, getDeletedQuizIds } from "@/lib/catalogSync";
 
 // Zero hardcoded courses or classes: 100% database-driven from Firestore
@@ -207,6 +209,8 @@ export default function AdminDashboardPage() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   });
   const [customDateFilter, setCustomDateFilter] = useState<string>("");
+  const [selectedAttendeeIds, setSelectedAttendeeIds] = useState<string[]>([]);
+  const [isDeletingAttendees, setIsDeletingAttendees] = useState(false);
 
   // Attendee Edit Modal State
   const [editingAttendee, setEditingAttendee] = useState<any | null>(null);
@@ -1732,11 +1736,103 @@ export default function AdminDashboardPage() {
     }
 
     setQuizAttendees((prev) => prev.filter((a) => a.id !== attId));
+    setSelectedAttendeeIds((prev) => prev.filter((id) => id !== attId));
     if (typeof window !== "undefined") {
       const existing: any[] = JSON.parse(localStorage.getItem("sr_quiz_attendees") || "[]");
       const updatedList = existing.filter((a) => a.id !== attId);
       localStorage.setItem("sr_quiz_attendees", JSON.stringify(updatedList));
     }
+  };
+
+  const toggleAttendeeSelection = (attId: string) => {
+    if (!attId) return;
+    setSelectedAttendeeIds((prev) =>
+      prev.includes(attId) ? prev.filter((id) => id !== attId) : [...prev, attId]
+    );
+  };
+
+  const toggleSelectAllFilteredAttendees = () => {
+    const filteredIds = filteredAttendees.map((a) => a.id).filter(Boolean);
+    if (filteredIds.length === 0) return;
+    const allSelected = filteredIds.every((id) => selectedAttendeeIds.includes(id));
+    if (allSelected) {
+      setSelectedAttendeeIds((prev) => prev.filter((id) => !filteredIds.includes(id)));
+    } else {
+      setSelectedAttendeeIds((prev) => Array.from(new Set([...prev, ...filteredIds])));
+    }
+  };
+
+  const bulkDeleteAttendees = async (idsToDelete: string[], confirmMsg: string, clearAll = false) => {
+    if (clearAll && quizAttendees.length === 0) return;
+    if (!clearAll && idsToDelete.length === 0) return;
+    if (!confirm(confirmMsg)) return;
+
+    setIsDeletingAttendees(true);
+    try {
+      // If clearing all, also fetch all Firestore doc IDs in case more exist beyond live query limit
+      let targetIds = idsToDelete.filter(Boolean);
+      if (clearAll) {
+        try {
+          const allSnap = await getDocs(collection(db, "quiz_attendees"));
+          const snapIds = allSnap.docs.map((d) => d.id);
+          targetIds = Array.from(new Set([...targetIds, ...snapIds]));
+        } catch (err) {
+          console.warn("Error listing all quiz_attendees docs:", err);
+        }
+      }
+
+      // Delete in Firestore batches of up to 400
+      for (let i = 0; i < targetIds.length; i += 400) {
+        const chunk = targetIds.slice(i, i + 400);
+        try {
+          const batch = writeBatch(db);
+          chunk.forEach((id) => batch.delete(doc(db, "quiz_attendees", id)));
+          await batch.commit();
+        } catch (batchErr) {
+          console.warn("Batch delete fallback to single deleteDoc:", batchErr);
+          await Promise.allSettled(chunk.map((id) => deleteDoc(doc(db, "quiz_attendees", id))));
+        }
+      }
+
+      const deletedSet = new Set(targetIds);
+      if (clearAll) {
+        setQuizAttendees([]);
+        setSelectedAttendeeIds([]);
+        if (typeof window !== "undefined") {
+          localStorage.setItem("sr_quiz_attendees", JSON.stringify([]));
+        }
+      } else {
+        setQuizAttendees((prev) => prev.filter((a) => !deletedSet.has(a.id)));
+        setSelectedAttendeeIds((prev) => prev.filter((id) => !deletedSet.has(id)));
+        if (typeof window !== "undefined") {
+          const existing: any[] = JSON.parse(localStorage.getItem("sr_quiz_attendees") || "[]");
+          const updatedList = existing.filter((a) => !deletedSet.has(a.id));
+          localStorage.setItem("sr_quiz_attendees", JSON.stringify(updatedList));
+        }
+      }
+    } finally {
+      setIsDeletingAttendees(false);
+    }
+  };
+
+  const handleDeleteSelectedAttendees = () => {
+    const count = selectedAttendeeIds.length;
+    if (count === 0) return;
+    bulkDeleteAttendees(
+      selectedAttendeeIds,
+      `Are you sure you want to delete the ${count} selected quiz attendee${count === 1 ? "" : "s"}? This cannot be undone.`,
+      false
+    );
+  };
+
+  const handleDeleteAllAttendees = () => {
+    const count = quizAttendees.length;
+    if (count === 0) return;
+    bulkDeleteAttendees(
+      quizAttendees.map((a) => a.id).filter(Boolean),
+      `Are you sure you want to DELETE ALL ${count} quiz attendees' details? This cannot be undone.`,
+      true
+    );
   };
 
   if (!isAuthenticated) {
@@ -3606,10 +3702,25 @@ export default function AdminDashboardPage() {
                       Track who attended quizzes, daily/weekly/monthly stats, and manage attendee records.
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-bold text-purple-800 bg-purple-100 px-3 py-1.5 rounded-full border border-purple-200">
                       Total Attendees: {quizAttendees.length}
                     </span>
+                    {quizAttendees.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={isDeletingAttendees}
+                        onClick={handleDeleteAllAttendees}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
+                      >
+                        {isDeletingAttendees ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" />
+                        )}
+                        Delete All ({quizAttendees.length})
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -3781,8 +3892,43 @@ export default function AdminDashboardPage() {
 
                 {/* Attendees Details List (Below one after another) */}
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between text-xs font-bold text-gray-600 px-1">
-                    <span>Showing {filteredAttendees.length} of {quizAttendees.length} Attendees</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-gray-600 px-1">
+                    <div className="flex flex-wrap items-center gap-3">
+                      {filteredAttendees.length > 0 && (() => {
+                        const filteredIds = filteredAttendees.map((a) => a.id).filter(Boolean);
+                        const allSelected = filteredIds.length > 0 && filteredIds.every((id) => selectedAttendeeIds.includes(id));
+                        return (
+                          <button
+                            type="button"
+                            onClick={toggleSelectAllFilteredAttendees}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-gray-300 hover:border-purple-400 text-gray-800 cursor-pointer transition-colors"
+                          >
+                            {allSelected ? (
+                              <CheckSquare className="w-4 h-4 text-purple-600" />
+                            ) : (
+                              <Square className="w-4 h-4 text-gray-400" />
+                            )}
+                            <span>{allSelected ? "Deselect All" : "Select All"}</span>
+                          </button>
+                        );
+                      })()}
+                      <span>Showing {filteredAttendees.length} of {quizAttendees.length} Attendees</span>
+                      {selectedAttendeeIds.length > 0 && (
+                        <button
+                          type="button"
+                          disabled={isDeletingAttendees}
+                          onClick={handleDeleteSelectedAttendees}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white font-bold shadow-xs cursor-pointer transition-all"
+                        >
+                          {isDeletingAttendees ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-3.5 h-3.5" />
+                          )}
+                          Delete Selected ({selectedAttendeeIds.length})
+                        </button>
+                      )}
+                    </div>
                     {(attendeeSearchQuery || attendeePeriodFilter !== "all" || attendeeQuizFilter !== "all" || customDateFilter) && (
                       <button
                         onClick={() => {
@@ -3822,14 +3968,32 @@ export default function AdminDashboardPage() {
                           : att.date || "Recent";
 
                         const cleanPhone = (att.mobile || att.phone || "").replace(/\D/g, "");
+                        const isSelected = Boolean(att.id && selectedAttendeeIds.includes(att.id));
 
                         return (
                           <div
                             key={att.id || idx}
-                            className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200 hover:border-amber-300 shadow-xs hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+                            className={`bg-white p-4 sm:p-5 rounded-2xl border shadow-xs hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+                              isSelected ? "border-purple-500 ring-1 ring-purple-300 bg-purple-50/20" : "border-gray-200 hover:border-amber-300"
+                            }`}
                           >
-                            {/* Left: Avatar, Name, Mobile, Quiz */}
+                            {/* Left: Checkbox, Avatar, Name, Mobile, Quiz */}
                             <div className="flex items-start gap-3.5">
+                              {att.id && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleAttendeeSelection(att.id)}
+                                  className="mt-2.5 shrink-0 text-gray-400 hover:text-purple-600 cursor-pointer"
+                                  title={isSelected ? "Unselect attendee" : "Select attendee"}
+                                  aria-label={isSelected ? "Unselect attendee" : "Select attendee"}
+                                >
+                                  {isSelected ? (
+                                    <CheckSquare className="w-5 h-5 text-purple-600" />
+                                  ) : (
+                                    <Square className="w-5 h-5" />
+                                  )}
+                                </button>
+                              )}
                               <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-purple-600 to-amber-500 text-white font-black text-base flex items-center justify-center shrink-0 shadow-xs">
                                 {(att.name || "A").charAt(0).toUpperCase()}
                               </div>

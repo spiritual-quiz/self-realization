@@ -79,6 +79,8 @@ export default function ProtectedVideoPlayer({
   const lastReportAtRef = useRef<number>(0);
   const activeSecSinceCheckRef = useRef<number>(0);
   const didAutoResumeRef = useRef<boolean>(false);
+  const subtitlesEnabledRef = useRef<boolean>(false);
+  const savedSubtitleTrackRef = useRef<any>(null);
   const onWatchProgressRef = useRef(onWatchProgress);
   onWatchProgressRef.current = onWatchProgress;
 
@@ -136,6 +138,43 @@ export default function ProtectedVideoPlayer({
     []
   );
 
+  const applySubtitleSelection = useCallback((player: any, enable: boolean): boolean => {
+    if (!player) return false;
+    try {
+      if (!enable) {
+        try {
+          const curTrack = player.getOption?.("captions", "track");
+          if (curTrack && curTrack.languageCode) {
+            savedSubtitleTrackRef.current = { languageCode: curTrack.languageCode };
+          }
+        } catch (e) {}
+        player.setOption?.("captions", "track", {});
+        player.setOption?.("cc", "track", {});
+        return true;
+      }
+
+      player.loadModule?.("captions");
+      const tracks = player.getOption?.("captions", "tracklist");
+      if (Array.isArray(tracks) && tracks.length > 0) {
+        const preferred =
+          (savedSubtitleTrackRef.current?.languageCode &&
+            tracks.find((t: any) => t.languageCode === savedSubtitleTrackRef.current.languageCode)) ||
+          tracks.find((t: any) => t.languageCode === "en" || t.languageCode?.startsWith?.("en")) ||
+          tracks[0];
+        if (preferred?.languageCode) {
+          const trackPayload = { languageCode: preferred.languageCode };
+          savedSubtitleTrackRef.current = trackPayload;
+          player.setOption?.("captions", "track", trackPayload);
+          return true;
+        }
+      } else if (savedSubtitleTrackRef.current?.languageCode) {
+        player.setOption?.("captions", "track", savedSubtitleTrackRef.current);
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }, []);
+
   // Sync incoming restored progress for current session
   useEffect(() => {
     maxWatchedRef.current = Math.max(maxWatchedRef.current, initialMaxWatchedTime);
@@ -161,6 +200,8 @@ export default function ProtectedVideoPlayer({
     setIsPlaying(false);
     setIsEnded(false);
     setIsReady(false);
+    subtitlesEnabledRef.current = false;
+    savedSubtitleTrackRef.current = null;
     setSubtitlesEnabled(false);
     setCurrentTime(0);
     setDuration(0);
@@ -260,6 +301,7 @@ export default function ProtectedVideoPlayer({
           onReady: (ev: any) => {
             if (destroyed) return;
             setIsReady(true);
+            savedSubtitleTrackRef.current = null;
             const dur = ev.target?.getDuration?.() || 0;
             if (dur > 0) {
               durationRef.current = dur;
@@ -269,6 +311,18 @@ export default function ProtectedVideoPlayer({
                 setCurrentTime(resumePoint);
               }
             }
+            try {
+              ev.target?.loadModule?.("captions");
+            } catch (e) {}
+            if (!subtitlesEnabledRef.current) {
+              applySubtitleSelection(ev.target, false);
+            } else {
+              applySubtitleSelection(ev.target, true);
+            }
+          },
+          onApiChange: (ev: any) => {
+            if (destroyed) return;
+            applySubtitleSelection(ev.target, subtitlesEnabledRef.current);
           },
           onStateChange: (ev: any) => {
             if (destroyed || !window.YT?.PlayerState) return;
@@ -283,6 +337,7 @@ export default function ProtectedVideoPlayer({
               setIsPlaying(true);
               setIsEnded(false);
               setAutoPauseNotice(null);
+              applySubtitleSelection(ev.target, subtitlesEnabledRef.current);
               if (!didAutoResumeRef.current && maxWatchedRef.current > 3 && maxWatchedRef.current < (dur || Infinity) - 5 && !videoCompletedRef.current) {
                 didAutoResumeRef.current = true;
                 try {
@@ -528,26 +583,22 @@ export default function ProtectedVideoPlayer({
   const toggleSubtitles = () => {
     const player = playerInstanceRef.current;
     if (!player || !isReady) return;
-    const nextState = !subtitlesEnabled;
+    const nextState = !subtitlesEnabledRef.current;
+    subtitlesEnabledRef.current = nextState;
     setSubtitlesEnabled(nextState);
-    try {
-      if (nextState) {
-        player.loadModule?.("captions");
+
+    if (nextState) {
+      applySubtitleSelection(player, true);
+      [150, 400, 800].forEach((delayMs) => {
         setTimeout(() => {
-          try {
-            const tracks = player.getOption?.("captions", "tracklist");
-            if (Array.isArray(tracks) && tracks.length > 0) {
-              player.setOption?.("captions", "track", {
-                languageCode: tracks[0].languageCode,
-              });
-            }
-          } catch (err) {}
-        }, 250);
-      } else {
-        player.setOption?.("captions", "track", {});
-        player.unloadModule?.("captions");
-      }
-    } catch (e) {}
+          if (subtitlesEnabledRef.current && playerInstanceRef.current) {
+            applySubtitleSelection(playerInstanceRef.current, true);
+          }
+        }, delayMs);
+      });
+    } else {
+      applySubtitleSelection(player, false);
+    }
   };
 
   const toggleFullscreen = async () => {
