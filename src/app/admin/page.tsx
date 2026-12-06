@@ -1053,7 +1053,7 @@ export default function AdminDashboardPage() {
     setLmsPrice(c.price || "Free Access");
     setLmsImage(c.thumbnail || c.image || "bhakti-vaibhava");
     setLmsWhatsappUrl(c.whatsappGroupUrl || "https://chat.whatsapp.com/SelfRealizationLMS");
-    setLmsModules(
+    const initialModules =
       c.modules && c.modules.length > 0
         ? c.modules.map((m: any) => ({
             titleEn: m.title?.en || m.titleEn || m.title?.hi || "",
@@ -1072,9 +1072,33 @@ export default function AdminDashboardPage() {
               videoUrl: "",
               quizQuestions: []
             }
-          ]
-    );
+          ];
+    setLmsModules(initialModules);
     setShowLmsModal(true);
+
+    // Decrypt encrypted video refs only inside Admin Edit modal
+    if (initialModules.some((m: any) => String(m.videoUrl || "").startsWith("enc_v1:"))) {
+      fetch("/api/lms/video", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "admin_reveal",
+          refs: initialModules.map((m: any) => m.videoUrl || ""),
+        }),
+      })
+        .then((r) => r.json())
+        .then((res) => {
+          if (res?.success && Array.isArray(res.revealedUrls)) {
+            setLmsModules((prev) =>
+              prev.map((m, i) => ({
+                ...m,
+                videoUrl: res.revealedUrls[i] ?? m.videoUrl,
+              }))
+            );
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   const handleAddLmsModule = () => {
@@ -1141,17 +1165,35 @@ export default function AdminDashboardPage() {
     if (!activeTitle) return;
     const activeDesc = (isHindiCourse ? lmsDescHi : lmsDescEn).trim() || lmsDescEn.trim() || lmsDescHi.trim();
     const resolvedImage = resolveImageUrlByTag(lmsImage) || lmsImage;
-    const validModules = lmsModules
-      .filter(m => m.titleEn.trim() || m.titleHi.trim())
-      .map(m => {
-        const modTitle = (isHindiCourse ? m.titleHi : m.titleEn).trim() || m.titleEn.trim() || m.titleHi.trim();
-        return {
-          title: { en: modTitle, hi: modTitle },
-          length: m.length.trim() || "30 mins",
-          videoUrl: (m.videoUrl || "").trim(),
-          quizQuestions: Array.isArray(m.quizQuestions) ? m.quizQuestions : [],
-        };
+
+    const filteredModules = lmsModules.filter(m => m.titleEn.trim() || m.titleHi.trim());
+    let encryptedVideoUrls: string[] = filteredModules.map((m) => (m.videoUrl || "").trim());
+    try {
+      const encRes = await fetch("/api/lms/video", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "encrypt",
+          urls: encryptedVideoUrls,
+        }),
       });
+      const encJson = await encRes.json();
+      if (encJson?.success && Array.isArray(encJson.encryptedUrls)) {
+        encryptedVideoUrls = encJson.encryptedUrls;
+      }
+    } catch (e) {
+      console.warn("Video link encryption fallback notice:", e);
+    }
+
+    const validModules = filteredModules.map((m, idx) => {
+      const modTitle = (isHindiCourse ? m.titleHi : m.titleEn).trim() || m.titleEn.trim() || m.titleHi.trim();
+      return {
+        title: { en: modTitle, hi: modTitle },
+        length: m.length.trim() || "30 mins",
+        videoUrl: encryptedVideoUrls[idx] || "",
+        quizQuestions: Array.isArray(m.quizQuestions) ? m.quizQuestions : [],
+      };
+    });
 
     const courseObj = {
       id: editingLmsId || `lms-${Date.now()}`,
@@ -5217,7 +5259,7 @@ export default function AdminDashboardPage() {
                           type="text"
                           value={mod.videoUrl || ""}
                           onChange={(e) => handleUpdateLmsModule(idx, "videoUrl", e.target.value)}
-                          placeholder="YouTube Video URL (optional)"
+                          placeholder="🔒 YouTube Video URL (auto-encrypted & hidden from students)"
                           className="sm:col-span-2 w-full px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs"
                         />
                       </div>

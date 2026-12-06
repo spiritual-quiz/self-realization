@@ -13,6 +13,7 @@ import {
   saveCourseProgress,
   LMSCourseProgress,
 } from "@/lib/lmsEnrollments";
+import ProtectedVideoPlayer from "@/components/lms/ProtectedVideoPlayer";
 import {
   ArrowLeft,
   PlayCircle,
@@ -43,9 +44,9 @@ interface PageProps {
 const PASSING_PERCENTAGE = 70;
 
 function toEmbedUrl(url?: string): string {
-  const fallback = "https://www.youtube-nocookie.com/embed/fDcfkZ5y6oA";
-  if (!url || !url.trim()) return fallback;
+  if (!url || !url.trim()) return "";
   const trimmed = url.trim();
+  if (trimmed.startsWith("enc_v1:")) return trimmed;
   if (trimmed.includes("/embed/")) return trimmed;
   const watchMatch = trimmed.match(/[?&]v=([^&]+)/);
   if (watchMatch?.[1]) return `https://www.youtube-nocookie.com/embed/${watchMatch[1]}`;
@@ -631,19 +632,15 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
               </div>
             </div>
 
-            {/* Embedded Responsive Video Player with 16:9 Aspect Ratio */}
-            <div className="bg-black rounded-3xl overflow-hidden shadow-xl border-2 sm:border-4 border-amber-400/80 relative">
-              <div className="aspect-video w-full relative">
-                <iframe
-                  key={activeLesson.id}
-                  src={activeLesson.videoUrl}
-                  title={activeLesson.title[language] || activeLesson.title.en}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
-                  className="w-full h-full border-0 absolute inset-0"
-                />
-              </div>
-            </div>
+            {/* Protected LMS Video Player (Blocks Copy Link, Share UI & Right-Click) */}
+            <ProtectedVideoPlayer
+              courseId={course.id}
+              sessionIndex={activeLessonIndex}
+              sessionTitle={activeLesson.title[language] || activeLesson.title.en}
+              studentEmail={studentEmail}
+              isAdminPreview={accessState === "admin_preview"}
+              fallbackRef={activeLesson.videoUrl}
+            />
 
             {/* Lesson Title & Quiz Gate Action */}
             <div className="bg-[#FFFDF8] rounded-3xl p-5 sm:p-7 border border-amber-200/90 shadow-sm space-y-4">

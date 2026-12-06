@@ -5,6 +5,7 @@ function toYoutubeEmbedUrl(url?: string): string {
   const fallback = "https://www.youtube-nocookie.com/embed/fDcfkZ5y6oA";
   if (!url || !url.trim()) return fallback;
   const trimmed = url.trim();
+  if (trimmed.startsWith("enc_v1:")) return trimmed;
   if (trimmed.includes("/embed/")) return trimmed;
   const watchMatch = trimmed.match(/[?&]v=([^&]+)/);
   if (watchMatch?.[1]) return `https://www.youtube-nocookie.com/embed/${watchMatch[1]}`;
