@@ -24,6 +24,7 @@ import { collection, getDocs, limit, query } from "firebase/firestore";
 import {
   fetchEnrollmentsByEmail,
   fetchCourseProgress,
+  subscribeEnrollmentsByEmail,
   LMSEnrollmentRecord,
 } from "@/lib/lmsEnrollments";
 import { getStoredLmsLanguages, fetchLmsLanguagesFromFirestore } from "@/lib/lmsLanguages";
@@ -126,6 +127,10 @@ export default function StudentDashboardPage() {
     }
 
     loadStudentDashboard(parsedSession.email);
+    const unsub = subscribeEnrollmentsByEmail(parsedSession.email, () => {
+      loadStudentDashboard(parsedSession!.email);
+    });
+    return () => unsub();
   }, [router]);
 
   const handleLogout = () => {

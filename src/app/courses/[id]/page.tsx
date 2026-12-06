@@ -11,9 +11,10 @@ import {
   fetchEnrollmentsByEmail,
   fetchCourseProgress,
   saveCourseProgress,
+  subscribeCourseProgress,
   LMSCourseProgress,
 } from "@/lib/lmsEnrollments";
-import ProtectedVideoPlayer from "@/components/lms/ProtectedVideoPlayer";
+import ProtectedVideoPlayer, { WatchProgressPayload } from "@/components/lms/ProtectedVideoPlayer";
 import {
   ArrowLeft,
   PlayCircle,
@@ -176,6 +177,7 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
   const [studentNotes, setStudentNotes] = useState("");
   const [notesSaved, setNotesSaved] = useState(false);
   const [lockToast, setLockToast] = useState<string | null>(null);
+  const [quizUnlockToast, setQuizUnlockToast] = useState<string | null>(null);
 
   // Per-Session Quiz State
   const [quizAnswers, setQuizAnswers] = useState<Record<number, "A" | "B" | "C" | "D">>({});
@@ -277,6 +279,15 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
       active = false;
     };
   }, [id]);
+
+  // Real-Time Firestore Subscription to Student Course Progress
+  useEffect(() => {
+    if (!studentEmail || (accessState !== "approved" && accessState !== "admin_preview")) return;
+    const targetEmail = accessState === "admin_preview" ? "admin_preview" : studentEmail;
+    return subscribeCourseProgress(targetEmail, id, (liveProg) => {
+      setProgress(liveProg);
+    });
+  }, [studentEmail, accessState, id]);
 
   // Reset temporary quiz inputs when switching sessions
   useEffect(() => {
@@ -449,8 +460,13 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
         : [...progress.passedSessionIds, activeLesson.id];
 
       const allNowPassed = course.lessons.every((l) => nextPassedIds.includes(l.id));
+      const nextCompletedVideoIds = Array.from(
+        new Set([...(progress.completedSessionIds || []), activeLesson.id])
+      );
       const updatedProgress: LMSCourseProgress = {
+        ...progress,
         passedSessionIds: nextPassedIds,
+        completedSessionIds: nextCompletedVideoIds,
         sessionScores: {
           ...progress.sessionScores,
           [activeLesson.id]: {
@@ -505,6 +521,74 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
     course.lessons.every((l) => progress.passedSessionIds.includes(l.id));
 
   const isCurrentSessionPassed = progress.passedSessionIds.includes(activeLesson.id);
+  const activeWatchRecord = progress.watchedSessions?.[activeLesson.id];
+  const isCurrentSessionVideoCompleted =
+    accessState === "admin_preview" ||
+    isCurrentSessionPassed ||
+    (progress.completedSessionIds || []).includes(activeLesson.id) ||
+    Boolean(activeWatchRecord?.completed);
+
+  const activeWatchPercent = isCurrentSessionVideoCompleted
+    ? 100
+    : activeWatchRecord?.durationSeconds
+    ? Math.min(100, Math.round((activeWatchRecord.maxWatchedTime / activeWatchRecord.durationSeconds) * 100))
+    : 0;
+
+  const handleOpenSessionQuiz = () => {
+    if (!isCurrentSessionVideoCompleted) {
+      setLockToast(
+        language === "hi"
+          ? `सत्र ${activeLessonIndex + 1} क्विज़ अनलॉक करने के लिए कृपया पूरा वीडियो सत्र देखें (${activeWatchPercent}% देखा गया)।`
+          : `Watch the complete Session ${activeLessonIndex + 1} video to unlock this quiz (${activeWatchPercent}% watched so far).`
+      );
+      setTimeout(() => setLockToast(null), 4000);
+      setActiveTab("assessment");
+      return;
+    }
+    setActiveTab("assessment");
+  };
+
+  const handleWatchProgress = async (data: WatchProgressPayload) => {
+    const lessonId = activeLesson.id;
+    const prevCompleted = (progress.completedSessionIds || []).includes(lessonId);
+    const nextCompletedIds = data.completed
+      ? Array.from(new Set([...(progress.completedSessionIds || []), lessonId]))
+      : progress.completedSessionIds || [];
+
+    const existingWatch = progress.watchedSessions?.[lessonId];
+    const updatedProgress: LMSCourseProgress = {
+      ...progress,
+      completedSessionIds: nextCompletedIds,
+      watchedSessions: {
+        ...(progress.watchedSessions || {}),
+        [lessonId]: {
+          watchedSeconds: Math.max(existingWatch?.watchedSeconds || 0, Math.round(data.currentTime)),
+          durationSeconds: Math.max(existingWatch?.durationSeconds || 0, Math.round(data.duration)),
+          maxWatchedTime: Math.max(existingWatch?.maxWatchedTime || 0, Math.round(data.maxWatchedTime)),
+          completed: Boolean(existingWatch?.completed || data.completed),
+          updatedAt: new Date().toISOString(),
+        },
+      },
+    };
+
+    setProgress(updatedProgress);
+    const targetEmail = accessState === "admin_preview" ? "admin_preview" : studentEmail;
+    await saveCourseProgress(targetEmail, course.id, updatedProgress);
+
+    if (data.completed && !prevCompleted && accessState !== "admin_preview") {
+      setQuizUnlockToast(
+        `🎉 Session ${activeLessonIndex + 1} Watched Completely! Session Quiz is now Unlocked.`
+      );
+      setTimeout(() => setQuizUnlockToast(null), 6000);
+      confetti({
+        particleCount: 55,
+        spread: 60,
+        origin: { y: 0.7 },
+        colors: ["#059669", "#10B981", "#F59E0B"],
+      });
+    }
+  };
+
   const nextSessionUnlocked =
     activeLessonIndex < course.lessons.length - 1 && isSessionUnlocked(activeLessonIndex + 1);
 
@@ -571,6 +655,24 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
         </div>
       )}
 
+      {quizUnlockToast && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
+          <div className="p-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-emerald-950 text-xs sm:text-sm font-black flex items-center justify-between gap-2 shadow-sm animate-fade-in">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+              <span>{quizUnlockToast}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("assessment")}
+              className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shrink-0 cursor-pointer"
+            >
+              Start Quiz ➔
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
           {/* =========================================================================
@@ -632,14 +734,18 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
               </div>
             </div>
 
-            {/* Protected LMS Video Player (Blocks Copy Link, Share UI & Right-Click) */}
+            {/* Protected LMS Video Player (Anti-Skip, Auto-Pause, Attendance Check & Link Protection) */}
             <ProtectedVideoPlayer
               courseId={course.id}
               sessionIndex={activeLessonIndex}
               sessionTitle={activeLesson.title[language] || activeLesson.title.en}
               studentEmail={studentEmail}
               isAdminPreview={accessState === "admin_preview"}
+              allowSkipAhead={accessState === "admin_preview"}
               fallbackRef={activeLesson.videoUrl}
+              initialMaxWatchedTime={activeWatchRecord?.maxWatchedTime || 0}
+              initiallyVideoCompleted={isCurrentSessionVideoCompleted}
+              onWatchProgress={handleWatchProgress}
             />
 
             {/* Lesson Title & Quiz Gate Action */}
@@ -667,14 +773,16 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
                   </h2>
                 </div>
 
-                {/* Action Button: Take Session Quiz or Passed Badge */}
+                {/* Action Button: Take Session Quiz or Locked Watch Progress */}
                 <button
                   type="button"
-                  onClick={() => setActiveTab("assessment")}
+                  onClick={handleOpenSessionQuiz}
                   className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all transform active:scale-95 cursor-pointer shadow-sm shrink-0 ${
                     isCurrentSessionPassed
                       ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                      : "bg-amber-600 hover:bg-amber-700 text-white"
+                      : isCurrentSessionVideoCompleted
+                      ? "bg-amber-600 hover:bg-amber-700 text-white"
+                      : "bg-stone-200 hover:bg-stone-300 text-stone-700 border border-stone-300"
                   }`}
                 >
                   {isCurrentSessionPassed ? (
@@ -684,13 +792,22 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
                         {language === "hi" ? "सत्र उत्तीर्ण ✓" : "Session Passed ✓"}
                       </span>
                     </>
-                  ) : (
+                  ) : isCurrentSessionVideoCompleted ? (
                     <>
                       <HelpCircle className="w-4 h-4" />
                       <span>
                         {language === "hi"
                           ? "अगला सत्र खोलने हेतु क्विज़ दें (70%+)"
                           : "Take Session Quiz (70% to Unlock Next)"}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-4 h-4 text-amber-700" />
+                      <span>
+                        {language === "hi"
+                          ? `क्विज़ लॉक (${activeWatchPercent}% देखा गया)`
+                          : `Quiz Locked (${activeWatchPercent}% Watched)`}
                       </span>
                     </>
                   )}
@@ -753,14 +870,18 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
 
                 <button
                   type="button"
-                  onClick={() => setActiveTab("assessment")}
+                  onClick={handleOpenSessionQuiz}
                   className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                     activeTab === "assessment"
                       ? "bg-amber-600 text-white shadow-sm"
                       : "text-amber-900 hover:bg-amber-100/60"
                   }`}
                 >
-                  <HelpCircle className="w-4 h-4" />
+                  {isCurrentSessionVideoCompleted ? (
+                    <HelpCircle className="w-4 h-4" />
+                  ) : (
+                    <Lock className="w-3.5 h-3.5" />
+                  )}
                   <span>
                     {language === "hi"
                       ? `सत्र ${activeLessonIndex + 1} क्विज़`
@@ -855,12 +976,21 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
                       <div className="flex justify-between items-center pt-1">
                         <button
                           type="button"
-                          onClick={() => setActiveTab("assessment")}
-                          className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl transition-all cursor-pointer"
+                          onClick={handleOpenSessionQuiz}
+                          className={`px-4 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
+                            isCurrentSessionVideoCompleted
+                              ? "bg-amber-600 hover:bg-amber-700 text-white"
+                              : "bg-stone-200 text-stone-700 hover:bg-stone-300"
+                          }`}
                         >
-                          {language === "hi"
-                            ? `सत्र ${activeLessonIndex + 1} क्विज़ शुरू करें ➔`
-                            : `Proceed to Session ${activeLessonIndex + 1} Quiz ➔`}
+                          {!isCurrentSessionVideoCompleted && <Lock className="w-3.5 h-3.5" />}
+                          <span>
+                            {isCurrentSessionVideoCompleted
+                              ? language === "hi"
+                                ? `सत्र ${activeLessonIndex + 1} क्विज़ शुरू करें ➔`
+                                : `Proceed to Session ${activeLessonIndex + 1} Quiz ➔`
+                              : `Watch Complete Video to Unlock Quiz (${activeWatchPercent}%)`}
+                          </span>
                         </button>
                         <button
                           type="button"
@@ -874,8 +1004,45 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
                   </div>
                 )}
 
-                {/* TAB 2: PER-SESSION QUIZ (70% PASS TO UNLOCK NEXT SESSION) */}
-                {activeTab === "assessment" && (
+                {/* TAB 2: PER-SESSION QUIZ (LOCKED UNTIL FULL SESSION WATCHED, 70% PASS TO UNLOCK NEXT) */}
+                {activeTab === "assessment" && !isCurrentSessionVideoCompleted && (
+                  <div className="p-6 sm:p-10 rounded-3xl bg-amber-50/70 border-2 border-dashed border-amber-300 text-center space-y-4">
+                    <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center mx-auto shadow-inner">
+                      <Lock className="w-7 h-7 text-amber-700" />
+                    </div>
+                    <h3 className="text-lg sm:text-xl font-black text-gray-900">
+                      {language === "hi"
+                        ? "पहले पूरा वीडियो सत्र देखें"
+                        : `Complete Session ${activeLessonIndex + 1} Video to Unlock Quiz`}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-gray-600 max-w-md mx-auto leading-relaxed">
+                      {language === "hi"
+                        ? "इस सत्र की क्विज़ तभी खुलेगी जब आप ऊपर दिया गया पूरा वीडियो सत्र ध्यानपूर्वक देख लेंगे। वीडियो को आगे बढ़ाना बंद किया गया है।"
+                        : "To ensure genuine attendance, this session quiz unlocks automatically once you finish watching the full session video above."}
+                    </p>
+                    <div className="max-w-xs mx-auto space-y-1.5">
+                      <div className="flex justify-between text-xs font-bold text-amber-900">
+                        <span>Video Progress</span>
+                        <span>{activeWatchPercent}% / 95% Required</span>
+                      </div>
+                      <div className="w-full h-2.5 bg-amber-200 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-amber-500 to-emerald-500 rounded-full transition-all duration-300"
+                          style={{ width: `${activeWatchPercent}%` }}
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                      className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-black shadow-sm cursor-pointer"
+                    >
+                      ▲ Back to Video Player
+                    </button>
+                  </div>
+                )}
+
+                {activeTab === "assessment" && isCurrentSessionVideoCompleted && (
                   <div className="space-y-6">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-amber-100">
                       <div>

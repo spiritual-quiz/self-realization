@@ -50,7 +50,11 @@ import {
   fetchAllLMSEnrollments,
   updateLMSEnrollmentStatus,
   deleteLMSEnrollment,
+  subscribeAllLMSEnrollments,
+  subscribeAllLMSProgress,
+  makeEnrollmentDocId,
   LMSEnrollmentRecord,
+  LMSCourseProgress,
 } from "@/lib/lmsEnrollments";
 import { 
   AudioTrack, 
@@ -393,8 +397,9 @@ export default function AdminDashboardPage() {
     { titleEn: "Introduction & Overview", titleHi: "प्रस्तावना एवं परिचय", length: "30 mins", videoUrl: "", quizQuestions: [] }
   ]);
 
-  // LMS Student Enrollments & Approvals State
+  // LMS Student Enrollments & Approvals State + Real-Time Student Progress
   const [lmsEnrollments, setLmsEnrollments] = useState<LMSEnrollmentRecord[]>([]);
+  const [lmsProgressMap, setLmsProgressMap] = useState<Record<string, LMSCourseProgress>>({});
   const [lmsApprovalFilter, setLmsApprovalFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
   const [lmsApprovalNotice, setLmsApprovalNotice] = useState<{
     name: string;
@@ -585,8 +590,17 @@ export default function AdminDashboardPage() {
         });
       } catch (e) {}
 
+      const unsubLmsEnrollments = subscribeAllLMSEnrollments((list) => {
+        setLmsEnrollments(list);
+      });
+      const unsubLmsProgress = subscribeAllLMSProgress((map) => {
+        setLmsProgressMap(map);
+      });
+
       return () => {
         if (unsubAttendees) unsubAttendees();
+        unsubLmsEnrollments();
+        unsubLmsProgress();
       };
     }
   }, [router]);
@@ -2332,6 +2346,35 @@ export default function AdminDashboardPage() {
                                 <strong>⏰ Applied:</strong> {rec.createdAt ? new Date(rec.createdAt).toLocaleString("en-IN") : "N/A"}
                               </p>
                             </div>
+
+                            {rec.status === "approved" && (() => {
+                              const prog = lmsProgressMap[makeEnrollmentDocId(rec.email, rec.courseId)];
+                              const matchedCourse = lmsCoursesList.find((c) => c.id === rec.courseId);
+                              const totalSessions = matchedCourse?.modules?.length || 1;
+                              const watchedCount = prog?.completedSessionIds?.length || 0;
+                              const passedCount = prog?.passedSessionIds?.length || 0;
+                              const pct = Math.min(100, Math.round((passedCount / totalSessions) * 100));
+                              return (
+                                <div className="mt-2 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                                  <div className="flex flex-wrap items-center gap-3">
+                                    <span className="font-bold text-emerald-950">
+                                      📊 Live Attendance &amp; Progress:
+                                    </span>
+                                    <span className="px-2 py-0.5 rounded-md bg-white border border-emerald-200 font-bold text-slate-700">
+                                      🎬 Videos Watched: {watchedCount}/{totalSessions}
+                                    </span>
+                                    <span className="px-2 py-0.5 rounded-md bg-white border border-emerald-200 font-bold text-emerald-800">
+                                      ✅ Quizzes Passed (70%+): {passedCount}/{totalSessions} ({pct}%)
+                                    </span>
+                                  </div>
+                                  {prog?.completedAt && (
+                                    <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-black text-[10px]">
+                                      🎓 Course Completed &amp; Certified
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </div>
                         );
                       })}

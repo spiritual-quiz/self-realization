@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import {
   Play,
   Pause,
@@ -12,6 +12,9 @@ import {
   Minimize,
   Lock,
   Loader2,
+  Hand,
+  CheckCircle2,
+  EyeOff,
 } from "lucide-react";
 
 declare global {
@@ -22,13 +25,25 @@ declare global {
   }
 }
 
+export interface WatchProgressPayload {
+  currentTime: number;
+  duration: number;
+  maxWatchedTime: number;
+  watchedPercent: number;
+  completed: boolean;
+}
+
 interface ProtectedVideoPlayerProps {
   courseId: string;
   sessionIndex: number;
   sessionTitle: string;
   studentEmail: string;
   isAdminPreview?: boolean;
+  allowSkipAhead?: boolean;
   fallbackRef?: string;
+  initialMaxWatchedTime?: number;
+  initiallyVideoCompleted?: boolean;
+  onWatchProgress?: (data: WatchProgressPayload) => void;
 }
 
 function formatTime(sec: number): string {
@@ -48,11 +63,24 @@ export default function ProtectedVideoPlayer({
   sessionTitle,
   studentEmail,
   isAdminPreview = false,
+  allowSkipAhead = false,
   fallbackRef = "",
+  initialMaxWatchedTime = 0,
+  initiallyVideoCompleted = false,
+  onWatchProgress,
 }: ProtectedVideoPlayerProps) {
   const outerContainerRef = useRef<HTMLDivElement | null>(null);
   const playerMountRef = useRef<HTMLDivElement | null>(null);
   const playerInstanceRef = useRef<any>(null);
+
+  const maxWatchedRef = useRef<number>(initialMaxWatchedTime);
+  const videoCompletedRef = useRef<boolean>(initiallyVideoCompleted);
+  const durationRef = useRef<number>(0);
+  const lastReportAtRef = useRef<number>(0);
+  const activeSecSinceCheckRef = useRef<number>(0);
+  const didAutoResumeRef = useRef<boolean>(false);
+  const onWatchProgressRef = useRef(onWatchProgress);
+  onWatchProgressRef.current = onWatchProgress;
 
   const [loadingVideo, setLoadingVideo] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -64,14 +92,69 @@ export default function ProtectedVideoPlayer({
   const [isReady, setIsReady] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [maxWatchedTime, setMaxWatchedTime] = useState(initialMaxWatchedTime);
+  const [videoCompleted, setVideoCompleted] = useState(initiallyVideoCompleted);
+
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolume] = useState(100);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  // 1. Fetch authorized video ID securely from backend API
+  // Attendance & Anti-Skip Notices
+  const [skipNotice, setSkipNotice] = useState<string | null>(null);
+  const [autoPauseNotice, setAutoPauseNotice] = useState<string | null>(null);
+  const [attendancePromptOpen, setAttendancePromptOpen] = useState(false);
+  const [attendanceCountdown, setAttendanceCountdown] = useState(30);
+
+  const emitProgress = useCallback(
+    (cur: number, dur: number, forceCompleted?: boolean) => {
+      const effectiveDur = dur || durationRef.current || 0;
+      const effectiveMax = Math.max(maxWatchedRef.current, cur);
+      maxWatchedRef.current = effectiveMax;
+      setMaxWatchedTime(effectiveMax);
+
+      const pct =
+        effectiveDur > 0 ? Math.min(100, Math.round((effectiveMax / effectiveDur) * 100)) : 0;
+      const isNowDone = Boolean(
+        forceCompleted || videoCompletedRef.current || (effectiveDur > 0 && pct >= 95)
+      );
+
+      if (isNowDone && !videoCompletedRef.current) {
+        videoCompletedRef.current = true;
+        setVideoCompleted(true);
+      }
+
+      onWatchProgressRef.current?.({
+        currentTime: cur,
+        duration: effectiveDur,
+        maxWatchedTime: effectiveMax,
+        watchedPercent: isNowDone ? 100 : pct,
+        completed: isNowDone,
+      });
+    },
+    []
+  );
+
+  // Sync incoming restored progress for current session
+  useEffect(() => {
+    maxWatchedRef.current = Math.max(maxWatchedRef.current, initialMaxWatchedTime);
+    setMaxWatchedTime(maxWatchedRef.current);
+    if (initiallyVideoCompleted) {
+      videoCompletedRef.current = true;
+      setVideoCompleted(true);
+    }
+  }, [initialMaxWatchedTime, initiallyVideoCompleted]);
+
+  // 1. Fetch authorized video ID securely from backend API & reset per session
   useEffect(() => {
     let active = true;
+    maxWatchedRef.current = initialMaxWatchedTime;
+    videoCompletedRef.current = initiallyVideoCompleted;
+    durationRef.current = 0;
+    lastReportAtRef.current = 0;
+    activeSecSinceCheckRef.current = 0;
+    didAutoResumeRef.current = false;
+
     setLoadingVideo(true);
     setErrorMsg(null);
     setIsPlaying(false);
@@ -79,6 +162,11 @@ export default function ProtectedVideoPlayer({
     setIsReady(false);
     setCurrentTime(0);
     setDuration(0);
+    setMaxWatchedTime(initialMaxWatchedTime);
+    setVideoCompleted(initiallyVideoCompleted);
+    setSkipNotice(null);
+    setAutoPauseNotice(null);
+    setAttendancePromptOpen(false);
 
     async function loadAuthorizedVideo() {
       try {
@@ -125,6 +213,7 @@ export default function ProtectedVideoPlayer({
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [courseId, sessionIndex, studentEmail, isAdminPreview, fallbackRef]);
 
   // 2. Initialize YouTube IFrame Player API with controls=0 & no Share/Copy UI
@@ -143,7 +232,6 @@ export default function ProtectedVideoPlayer({
         }
       } catch (e) {}
 
-      // Fresh mount target div inside playerMountRef so YT.Player replaces cleanly
       playerMountRef.current.innerHTML = "";
       const targetDiv = document.createElement("div");
       targetDiv.style.width = "100%";
@@ -170,21 +258,44 @@ export default function ProtectedVideoPlayer({
             if (destroyed) return;
             setIsReady(true);
             const dur = ev.target?.getDuration?.() || 0;
-            if (dur > 0) setDuration(dur);
+            if (dur > 0) {
+              durationRef.current = dur;
+              setDuration(dur);
+              if (maxWatchedRef.current > 3 && !videoCompletedRef.current && !didAutoResumeRef.current) {
+                const resumePoint = Math.min(maxWatchedRef.current, Math.max(0, dur - 5));
+                setCurrentTime(resumePoint);
+              }
+            }
           },
           onStateChange: (ev: any) => {
             if (destroyed || !window.YT?.PlayerState) return;
             const state = ev.data;
+            const dur = ev.target?.getDuration?.() || durationRef.current || 0;
+            if (dur > 0) {
+              durationRef.current = dur;
+              setDuration(dur);
+            }
+
             if (state === window.YT.PlayerState.PLAYING) {
               setIsPlaying(true);
               setIsEnded(false);
-              const dur = ev.target?.getDuration?.() || 0;
-              if (dur > 0) setDuration(dur);
+              setAutoPauseNotice(null);
+              if (!didAutoResumeRef.current && maxWatchedRef.current > 3 && maxWatchedRef.current < (dur || Infinity) - 5 && !videoCompletedRef.current) {
+                didAutoResumeRef.current = true;
+                try {
+                  ev.target?.seekTo?.(maxWatchedRef.current, true);
+                } catch (e) {}
+              } else {
+                didAutoResumeRef.current = true;
+              }
             } else if (state === window.YT.PlayerState.PAUSED) {
               setIsPlaying(false);
+              const cur = ev.target?.getCurrentTime?.() || currentTime;
+              emitProgress(cur, dur);
             } else if (state === window.YT.PlayerState.ENDED) {
               setIsPlaying(false);
               setIsEnded(true);
+              emitProgress(dur || maxWatchedRef.current, dur, true);
             }
           },
         },
@@ -222,21 +333,92 @@ export default function ProtectedVideoPlayer({
         }
       } catch (e) {}
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoId]);
 
-  // 3. Poll progress time smoothly while playing
+  // 3. Real-Time Watch Tracking + Anti-Skip Guard + Periodic Attendance Check-In
   useEffect(() => {
     if (!isPlaying || !playerInstanceRef.current) return;
+
     const interval = setInterval(() => {
       try {
         const cur = playerInstanceRef.current?.getCurrentTime?.() || 0;
-        const dur = playerInstanceRef.current?.getDuration?.() || 0;
+        const dur = playerInstanceRef.current?.getDuration?.() || durationRef.current || 0;
+        if (dur > 0) {
+          durationRef.current = dur;
+          setDuration(dur);
+        }
+
+        // Anti-skip guard: snap back if student somehow jumped beyond maxWatchedRef
+        if (!allowSkipAhead && !videoCompletedRef.current && cur > maxWatchedRef.current + 3) {
+          playerInstanceRef.current.seekTo(maxWatchedRef.current, true);
+          setCurrentTime(maxWatchedRef.current);
+          setSkipNotice("⏩ Fast-forwarding is disabled until you watch the full session.");
+          setTimeout(() => setSkipNotice(null), 3500);
+          return;
+        }
+
         setCurrentTime(cur);
-        if (dur > 0) setDuration(dur);
+        if (cur > maxWatchedRef.current) {
+          maxWatchedRef.current = cur;
+          setMaxWatchedTime(cur);
+        }
+
+        // Sync progress every ~10s OR immediately upon reaching 95%
+        const pct = dur > 0 ? Math.round((maxWatchedRef.current / dur) * 100) : 0;
+        const now = Date.now();
+        if ((dur > 0 && pct >= 95 && !videoCompletedRef.current) || now - lastReportAtRef.current >= 10000) {
+          lastReportAtRef.current = now;
+          emitProgress(cur, dur);
+        }
+
+        // Mid-session Attendance Check-In (every 10 mins for >=20m videos, or once at midpoint for >=4m videos)
+        if (!allowSkipAhead && !videoCompletedRef.current && !attendancePromptOpen && dur >= 240) {
+          activeSecSinceCheckRef.current += 0.5;
+          const checkThreshold = dur >= 1200 ? 600 : Math.floor(dur * 0.5);
+          if (activeSecSinceCheckRef.current >= checkThreshold) {
+            activeSecSinceCheckRef.current = 0;
+            setAttendanceCountdown(30);
+            setAttendancePromptOpen(true);
+          }
+        }
       } catch (e) {}
-    }, 400);
+    }, 500);
+
     return () => clearInterval(interval);
-  }, [isPlaying]);
+  }, [isPlaying, allowSkipAhead, attendancePromptOpen, emitProgress]);
+
+  // 4. Attendance Check-In Countdown Timer (auto-pauses video after 30s if ignored)
+  useEffect(() => {
+    if (!attendancePromptOpen) return;
+    if (attendanceCountdown <= 0) {
+      try {
+        playerInstanceRef.current?.pauseVideo?.();
+      } catch (e) {}
+      setIsPlaying(false);
+      setAutoPauseNotice("⏸ Session paused — Click 'Yes, I am Attending' to continue watching.");
+      return;
+    }
+    const timer = setTimeout(() => {
+      setAttendanceCountdown((c) => c - 1);
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [attendancePromptOpen, attendanceCountdown]);
+
+  // 5. Auto-Pause when switching tabs, minimizing browser, or locking screen
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden && isPlaying && !allowSkipAhead) {
+        try {
+          playerInstanceRef.current?.pauseVideo?.();
+        } catch (e) {}
+        setIsPlaying(false);
+        setAutoPauseNotice("⏸ Auto-paused when you switched away from this tab. Please stay on the session to unlock the quiz.");
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, [isPlaying, allowSkipAhead]);
 
   // Listen to fullscreen changes
   useEffect(() => {
@@ -250,13 +432,24 @@ export default function ProtectedVideoPlayer({
   const togglePlay = () => {
     const player = playerInstanceRef.current;
     if (!player || !isReady) return;
+    if (attendancePromptOpen) return;
     try {
       if (isPlaying) {
         player.pauseVideo();
       } else {
+        setAutoPauseNotice(null);
         setIsEnded(false);
         player.playVideo();
       }
+    } catch (e) {}
+  };
+
+  const handleConfirmAttendance = () => {
+    setAttendancePromptOpen(false);
+    setAutoPauseNotice(null);
+    activeSecSinceCheckRef.current = 0;
+    try {
+      playerInstanceRef.current?.playVideo?.();
     } catch (e) {}
   };
 
@@ -266,14 +459,24 @@ export default function ProtectedVideoPlayer({
     try {
       const cur = player.getCurrentTime?.() || currentTime;
       const dur = player.getDuration?.() || duration;
-      const next = Math.max(0, Math.min(dur || cur + delta, cur + delta));
+      let next = Math.max(0, Math.min(dur || cur + delta, cur + delta));
+      if (delta > 0 && !allowSkipAhead && !videoCompletedRef.current && next > maxWatchedRef.current) {
+        next = maxWatchedRef.current;
+        setSkipNotice("⏩ Fast-forwarding is disabled until you watch the full session.");
+        setTimeout(() => setSkipNotice(null), 3500);
+      }
       player.seekTo(next, true);
       setCurrentTime(next);
     } catch (e) {}
   };
 
   const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const target = Number(e.target.value);
+    let target = Number(e.target.value);
+    if (!allowSkipAhead && !videoCompletedRef.current && target > maxWatchedRef.current) {
+      target = maxWatchedRef.current;
+      setSkipNotice("⏩ Cannot skip ahead — please watch the complete session to unlock the quiz.");
+      setTimeout(() => setSkipNotice(null), 3500);
+    }
     setCurrentTime(target);
     try {
       playerInstanceRef.current?.seekTo?.(target, true);
@@ -310,8 +513,9 @@ export default function ProtectedVideoPlayer({
   };
 
   const cyclePlaybackRate = () => {
-    const rates = [1, 1.25, 1.5, 2];
-    const next = rates[(rates.indexOf(playbackRate) + 1) % rates.length];
+    // Cap playback speed at 1x / 1.25x so students genuinely listen
+    const rates = allowSkipAhead ? [1, 1.25, 1.5, 2] : [1, 1.25];
+    const next = rates[(rates.indexOf(playbackRate) + 1) % rates.length] || 1;
     setPlaybackRate(next);
     try {
       playerInstanceRef.current?.setPlaybackRate?.(next);
@@ -328,6 +532,12 @@ export default function ProtectedVideoPlayer({
       }
     } catch (e) {}
   };
+
+  const watchedPct = videoCompleted
+    ? 100
+    : duration > 0
+    ? Math.min(100, Math.round((maxWatchedTime / duration) * 100))
+    : 0;
 
   return (
     <div
@@ -354,18 +564,16 @@ export default function ProtectedVideoPlayer({
             controlsList="nodownload"
             disablePictureInPicture
             onContextMenu={(e) => e.preventDefault()}
+            onEnded={() => emitProgress(duration, duration, true)}
             controls
             className="w-full h-full object-contain"
           />
         ) : (
           <>
-            {/* Embedded YouTube Player Mount (pointer-events-none so YouTube links/menus cannot be hovered or clicked) */}
-            <div
-              ref={playerMountRef}
-              className="w-full h-full pointer-events-none"
-            />
+            {/* Embedded YouTube Player Mount (pointer-events-none blocks YouTube share/copy clicks) */}
+            <div ref={playerMountRef} className="w-full h-full pointer-events-none" />
 
-            {/* Full Transparent Protective Shield Overlay: Blocks right-click, copy link, Watch on YouTube, Share UI */}
+            {/* Full Transparent Protective Shield Overlay */}
             <div
               onClick={togglePlay}
               onDoubleClick={toggleFullscreen}
@@ -374,14 +582,68 @@ export default function ProtectedVideoPlayer({
               title={isPlaying ? "Click to Pause" : "Click to Play"}
             />
 
-            {/* Subtle Classroom Watermark */}
-            <div className="absolute top-3 right-3 z-30 pointer-events-none px-2.5 py-1 rounded-full bg-black/55 border border-amber-400/30 text-[10px] font-bold text-amber-200/80 flex items-center gap-1 backdrop-blur-xs">
-              <Lock className="w-3 h-3 text-amber-400" />
-              <span className="max-w-[160px] truncate">{studentEmail || "Protected LMS"}</span>
+            {/* Top Badges: Watch Progress + Protected Watermark */}
+            <div className="absolute top-3 left-3 right-3 z-30 pointer-events-none flex items-center justify-between gap-2">
+              <div className="px-2.5 py-1 rounded-full bg-black/65 border border-emerald-400/40 text-[10px] font-black text-emerald-200 flex items-center gap-1.5 backdrop-blur-xs">
+                {videoCompleted ? (
+                  <>
+                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                    <span>100% Watched • Quiz Unlocked</span>
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-3 h-3 text-amber-400" />
+                    <span>Watched: {watchedPct}% (95% unlocks quiz)</span>
+                  </>
+                )}
+              </div>
+
+              <div className="hidden sm:flex px-2.5 py-1 rounded-full bg-black/55 border border-amber-400/30 text-[10px] font-bold text-amber-200/80 items-center gap-1 backdrop-blur-xs">
+                <Lock className="w-3 h-3 text-amber-400" />
+                <span className="max-w-[160px] truncate">{studentEmail || "Protected LMS"}</span>
+              </div>
             </div>
 
-            {/* Paused / Initial / Ended Clean Cover Overlay (Hides YouTube pause title/recommendations) */}
-            {!isPlaying && (
+            {/* Skip Ahead / Auto-Pause Notice Banner */}
+            {(skipNotice || autoPauseNotice) && !attendancePromptOpen && (
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-xl bg-amber-950/95 border border-amber-400 text-amber-100 text-xs font-bold shadow-xl flex items-center gap-2 max-w-[92%] text-center">
+                {autoPauseNotice ? <EyeOff className="w-4 h-4 text-amber-400 shrink-0" /> : null}
+                <span>{autoPauseNotice || skipNotice}</span>
+              </div>
+            )}
+
+            {/* Mid-Session "Are You Attending?" Verification Overlay */}
+            {attendancePromptOpen && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="absolute inset-0 z-40 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+              >
+                <div className="bg-white text-gray-900 rounded-2xl p-5 sm:p-6 max-w-sm w-full border-2 border-amber-400 shadow-2xl text-center space-y-3">
+                  <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
+                    <Hand className="w-6 h-6" />
+                  </div>
+                  <h4 className="text-base font-black text-gray-900">
+                    Attendance Check-In
+                  </h4>
+                  <p className="text-xs text-gray-600 leading-relaxed">
+                    Please confirm you are actively attending this session.
+                    {attendanceCountdown > 0
+                      ? ` Video will auto-pause in ${attendanceCountdown}s.`
+                      : " Video paused until you confirm."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleConfirmAttendance}
+                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-black shadow-md cursor-pointer"
+                  >
+                    ✋ Yes, I am Attending — Continue
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Paused / Initial / Ended Clean Cover Overlay */}
+            {!isPlaying && !attendancePromptOpen && (
               <div
                 onClick={togglePlay}
                 onContextMenu={(e) => e.preventDefault()}
@@ -410,7 +672,11 @@ export default function ProtectedVideoPlayer({
                   </p>
                   <p className="text-[11px] text-amber-200/90 mt-0.5 font-semibold">
                     {isEnded
-                      ? "Session Ended • Click to Replay"
+                      ? "Session Completed ✓ • Quiz Unlocked! (Click to Replay)"
+                      : autoPauseNotice
+                      ? "Click Play to Resume Session"
+                      : maxWatchedTime > 3 && !videoCompleted
+                      ? `Resume from ${formatTime(maxWatchedTime)} (${watchedPct}% watched)`
                       : isReady
                       ? "Click to Play Session Video"
                       : "Preparing Player..."}
@@ -422,13 +688,13 @@ export default function ProtectedVideoPlayer({
         )}
       </div>
 
-      {/* Custom Website Control Bar (No YouTube links, Share, or Copy URL options) */}
+      {/* Custom Website Control Bar */}
       {!customUrl && !loadingVideo && !errorMsg && (
         <div
           onContextMenu={(e) => e.preventDefault()}
           className="bg-stone-950 border-t border-amber-500/30 px-3 sm:px-4 py-2.5 flex flex-col gap-2 text-white z-40"
         >
-          {/* Timeline Scrubber */}
+          {/* Timeline Scrubber with Max Watched Indicator */}
           <div className="flex items-center gap-2.5">
             <span className="text-[11px] font-mono text-amber-200 shrink-0 w-10 text-right">
               {formatTime(currentTime)}
@@ -454,7 +720,7 @@ export default function ProtectedVideoPlayer({
               <button
                 type="button"
                 onClick={togglePlay}
-                disabled={!isReady}
+                disabled={!isReady || attendancePromptOpen}
                 className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-black flex items-center gap-1 cursor-pointer disabled:opacity-50"
               >
                 {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
@@ -475,9 +741,16 @@ export default function ProtectedVideoPlayer({
               <button
                 type="button"
                 onClick={() => skipSeconds(10)}
-                disabled={!isReady}
-                className="p-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 text-[11px] font-bold flex items-center gap-0.5 cursor-pointer disabled:opacity-50"
-                title="Forward 10s"
+                disabled={
+                  !isReady ||
+                  (!allowSkipAhead && !videoCompleted && currentTime + 2 >= maxWatchedTime)
+                }
+                className="p-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 text-[11px] font-bold flex items-center gap-0.5 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                title={
+                  allowSkipAhead || videoCompleted || currentTime + 2 < maxWatchedTime
+                    ? "Forward 10s (Watched Section)"
+                    : "Fast-forwarding disabled until watched"
+                }
               >
                 <RotateCw className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">10s</span>

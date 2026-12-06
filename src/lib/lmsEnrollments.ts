@@ -8,6 +8,7 @@ import {
   where,
   setDoc,
   deleteDoc,
+  onSnapshot,
 } from "firebase/firestore";
 
 export interface LMSEnrollmentRecord {
@@ -40,8 +41,18 @@ export interface SessionQuizAttempt {
   updatedAt: string;
 }
 
+export interface SessionWatchState {
+  watchedSeconds: number;
+  durationSeconds: number;
+  maxWatchedTime: number;
+  completed: boolean;
+  updatedAt: string;
+}
+
 export interface LMSCourseProgress {
   passedSessionIds: string[];
+  completedSessionIds?: string[];
+  watchedSessions?: Record<string, SessionWatchState>;
   sessionScores: Record<string, SessionQuizAttempt>;
   completedAt?: string;
 }
@@ -97,7 +108,6 @@ export async function fetchEnrollmentsByEmail(email: string): Promise<LMSEnrollm
       list.push({ id: d.id, ...(d.data() as any) } as LMSEnrollmentRecord);
     });
     if (list.length > 0) {
-      // Merge into local cache
       const others = getLocalEnrollments().filter((e) => e.email.toLowerCase() !== normalized);
       setLocalEnrollments([...list, ...others]);
       return list.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
@@ -107,6 +117,33 @@ export async function fetchEnrollmentsByEmail(email: string): Promise<LMSEnrollm
   }
 
   return getLocalEnrollments().filter((e) => e.email.toLowerCase() === normalized);
+}
+
+export function subscribeEnrollmentsByEmail(
+  email: string,
+  onUpdate: (list: LMSEnrollmentRecord[]) => void
+): () => void {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return () => {};
+  try {
+    const q = query(collection(db, "lmsEnrollments"), where("email", "==", normalized));
+    return onSnapshot(
+      q,
+      (snap) => {
+        const list: LMSEnrollmentRecord[] = [];
+        snap.forEach((d) => {
+          list.push({ id: d.id, ...(d.data() as any) } as LMSEnrollmentRecord);
+        });
+        list.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+        const others = getLocalEnrollments().filter((e) => e.email.toLowerCase() !== normalized);
+        setLocalEnrollments([...list, ...others]);
+        onUpdate(list);
+      },
+      () => {}
+    );
+  } catch (e) {
+    return () => {};
+  }
 }
 
 export async function fetchAllLMSEnrollments(): Promise<LMSEnrollmentRecord[]> {
@@ -122,6 +159,28 @@ export async function fetchAllLMSEnrollments(): Promise<LMSEnrollmentRecord[]> {
   } catch (e) {
     console.warn("Firestore fetchAllLMSEnrollments fallback:", e);
     return getLocalEnrollments();
+  }
+}
+
+export function subscribeAllLMSEnrollments(
+  onUpdate: (list: LMSEnrollmentRecord[]) => void
+): () => void {
+  try {
+    return onSnapshot(
+      collection(db, "lmsEnrollments"),
+      (snap) => {
+        const list: LMSEnrollmentRecord[] = [];
+        snap.forEach((d) => {
+          list.push({ id: d.id, ...(d.data() as any) } as LMSEnrollmentRecord);
+        });
+        list.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+        setLocalEnrollments(list);
+        onUpdate(list);
+      },
+      () => {}
+    );
+  } catch (e) {
+    return () => {};
   }
 }
 
@@ -161,24 +220,36 @@ function progressDocId(email: string, courseId: string): string {
   return `${makeEnrollmentDocId(email, courseId)}__progress`;
 }
 
-export async function fetchCourseProgress(email: string, courseId: string): Promise<LMSCourseProgress> {
-  const key = `sr_lms_progress_${email.trim().toLowerCase()}_${courseId}`;
-  const defaultProgress: LMSCourseProgress = { passedSessionIds: [], sessionScores: {} };
+function normalizeProgress(raw: any): LMSCourseProgress {
+  return {
+    passedSessionIds: Array.isArray(raw?.passedSessionIds) ? raw.passedSessionIds : [],
+    completedSessionIds: Array.isArray(raw?.completedSessionIds) ? raw.completedSessionIds : [],
+    watchedSessions: raw?.watchedSessions || {},
+    sessionScores: raw?.sessionScores || {},
+    ...(raw?.completedAt ? { completedAt: raw.completedAt } : {}),
+  };
+}
 
-  if (email.trim()) {
+export async function fetchCourseProgress(email: string, courseId: string): Promise<LMSCourseProgress> {
+  const normalized = email.trim().toLowerCase();
+  const key = `sr_lms_progress_${normalized}_${courseId}`;
+  const defaultProgress: LMSCourseProgress = {
+    passedSessionIds: [],
+    completedSessionIds: [],
+    watchedSessions: {},
+    sessionScores: {},
+  };
+
+  if (normalized) {
     try {
-      const snap = await getDoc(doc(db, "lmsProgress", progressDocId(email, courseId)));
+      const snap = await getDoc(doc(db, "lmsProgress", progressDocId(normalized, courseId)));
       if (snap.exists()) {
-        const data = snap.data() as LMSCourseProgress;
+        const data = normalizeProgress(snap.data());
         if (typeof window !== "undefined") {
           localStorage.setItem(key, JSON.stringify(data));
           localStorage.setItem(`sr_progress_${courseId}`, JSON.stringify(data.passedSessionIds || []));
         }
-        return {
-          passedSessionIds: Array.isArray(data.passedSessionIds) ? data.passedSessionIds : [],
-          sessionScores: data.sessionScores || {},
-          completedAt: data.completedAt,
-        };
+        return data;
       }
     } catch (e) {
       console.warn("fetchCourseProgress fallback:", e);
@@ -188,11 +259,63 @@ export async function fetchCourseProgress(email: string, courseId: string): Prom
   if (typeof window !== "undefined") {
     try {
       const raw = localStorage.getItem(key);
-      if (raw) return JSON.parse(raw);
+      if (raw) return normalizeProgress(JSON.parse(raw));
     } catch (e) {}
   }
 
   return defaultProgress;
+}
+
+export function subscribeCourseProgress(
+  email: string,
+  courseId: string,
+  onUpdate: (progress: LMSCourseProgress) => void
+): () => void {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized || !courseId) return () => {};
+  try {
+    return onSnapshot(
+      doc(db, "lmsProgress", progressDocId(normalized, courseId)),
+      (snap) => {
+        if (snap.exists()) {
+          const data = normalizeProgress(snap.data());
+          if (typeof window !== "undefined") {
+            localStorage.setItem(`sr_lms_progress_${normalized}_${courseId}`, JSON.stringify(data));
+            localStorage.setItem(`sr_progress_${courseId}`, JSON.stringify(data.passedSessionIds || []));
+          }
+          onUpdate(data);
+        }
+      },
+      () => {}
+    );
+  } catch (e) {
+    return () => {};
+  }
+}
+
+export function subscribeAllLMSProgress(
+  onUpdate: (byEnrollmentId: Record<string, LMSCourseProgress>) => void
+): () => void {
+  try {
+    return onSnapshot(
+      collection(db, "lmsProgress"),
+      (snap) => {
+        const map: Record<string, LMSCourseProgress> = {};
+        snap.forEach((d) => {
+          const raw = d.data() as any;
+          const key =
+            raw?.email && raw?.courseId
+              ? makeEnrollmentDocId(raw.email, raw.courseId)
+              : d.id.replace(/__progress$/, "");
+          map[key] = normalizeProgress(raw);
+        });
+        onUpdate(map);
+      },
+      () => {}
+    );
+  } catch (e) {
+    return () => {};
+  }
 }
 
 export async function saveCourseProgress(
@@ -202,19 +325,25 @@ export async function saveCourseProgress(
 ): Promise<void> {
   const normalized = email.trim().toLowerCase();
   const key = `sr_lms_progress_${normalized}_${courseId}`;
+  const clean = normalizeProgress(progress);
+
   if (typeof window !== "undefined") {
-    localStorage.setItem(key, JSON.stringify(progress));
-    localStorage.setItem(`sr_progress_${courseId}`, JSON.stringify(progress.passedSessionIds || []));
+    localStorage.setItem(key, JSON.stringify(clean));
+    localStorage.setItem(`sr_progress_${courseId}`, JSON.stringify(clean.passedSessionIds || []));
   }
 
   if (normalized) {
     try {
-      await setDoc(doc(db, "lmsProgress", progressDocId(normalized, courseId)), {
-        email: normalized,
-        courseId,
-        ...progress,
-        updatedAt: new Date().toISOString(),
-      });
+      await setDoc(
+        doc(db, "lmsProgress", progressDocId(normalized, courseId)),
+        {
+          email: normalized,
+          courseId,
+          ...clean,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
     } catch (e) {
       console.warn("saveCourseProgress Firestore notice:", e);
     }
