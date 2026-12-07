@@ -209,6 +209,7 @@ export default function HomePage() {
           snap.forEach((d) => {
             const data = d.data();
             list.push({
+              ...data,
               id: d.id,
               title: typeof data.title === "object" ? data.title : { en: data.title || "Course", hi: data.title || "Course" },
               tag: data.isPaid ? t.upcomingClasses.paidTag : t.upcomingClasses.freeTag,
@@ -459,9 +460,14 @@ export default function HomePage() {
                     </span>
                   </div>
 
-                  <h3 className="text-lg font-bold text-gray-900 leading-snug">
-                    {typeof item.title === "object" ? (item.title[language] || item.title.en || item.title.hi) : item.title}
-                  </h3>
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-900 leading-snug">
+                      {typeof item.title === "object" ? (item.title.en || item.title.hi) : item.title}
+                    </h3>
+                    {typeof item.title === "object" && item.title.hi && item.title.hi.trim() !== (item.title.en || "").trim() && (
+                      <p className="text-xs font-bold text-amber-800 mt-0.5">{item.title.hi}</p>
+                    )}
+                  </div>
 
                   <div className="space-y-1.5 text-xs text-gray-600 pt-2 border-t border-gray-100">
                     <div className="flex items-center gap-2">
@@ -474,7 +480,10 @@ export default function HomePage() {
                     </div>
                     <div className="flex items-center gap-2">
                       <MapPin className="w-4 h-4 text-amber-600 shrink-0" />
-                      <span>{item.mode}</span>
+                      <span>
+                        {item.venue ? `${item.venue}${item.roomNumber ? ` (${item.roomNumber})` : ""} • ` : ""}
+                        {item.mode}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -485,11 +494,16 @@ export default function HomePage() {
                     onClick={() => setSelectedClass({
                       id: item.id,
                       title: item.title,
+                      description: item.description,
+                      image: item.image,
                       isPaid: item.isPaid,
                       price: item.price,
                       date: item.date,
                       time: item.time,
                       mode: item.mode,
+                      venue: item.venue,
+                      roomNumber: item.roomNumber,
+                      whatsappGroupUrl: item.whatsappGroupUrl,
                       instructor: item.instructor,
                     })}
                     className={`w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all transform active:scale-95 cursor-pointer ${

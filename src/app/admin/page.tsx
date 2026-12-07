@@ -2552,43 +2552,72 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {ongoingCoursesList.map((item) => (
-                    <div key={item.id} className="p-5 rounded-2xl border border-amber-200/80 bg-stone-50/60 space-y-3 flex flex-col justify-between">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md ${
-                            item.status === "Ongoing" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
-                          }`}>
-                            {item.status} • {item.mode}
-                          </span>
-                          <span className="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
-                            {item.price || (item.isPaid ? "Paid" : "Free")}
-                          </span>
+                  {ongoingCoursesList.map((item) => {
+                    const resolvedThumb =
+                      resolveImageUrlByTag(item.image || item.thumbnail) ||
+                      item.image ||
+                      item.thumbnail ||
+                      "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png";
+                    return (
+                      <div key={item.id} className="rounded-2xl border border-amber-200/80 bg-stone-50/60 overflow-hidden flex flex-col justify-between shadow-xs">
+                        <div>
+                          {/* Course Thumbnail Banner */}
+                          <div className="relative w-full h-36 bg-slate-900 overflow-hidden">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={resolvedThumb}
+                              alt={item.title?.en || item.title?.hi || "Ongoing Course"}
+                              className="w-full h-full object-cover"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 pointer-events-none" />
+                            <span className={`absolute top-2.5 left-2.5 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md ${
+                              item.status === "Ongoing" ? "bg-emerald-600 text-white" : "bg-amber-600 text-white"
+                            }`}>
+                              {item.status} • {item.mode}
+                            </span>
+                            <span className="absolute top-2.5 right-2.5 text-[11px] font-black text-amber-950 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-md">
+                              {item.price || (item.isPaid ? "Paid" : "Free")}
+                            </span>
+                          </div>
+
+                          <div className="p-4 space-y-1.5">
+                            <div>
+                              <h3 className="text-sm font-black text-gray-900 leading-snug">{item.title?.en}</h3>
+                              {item.title?.hi && item.title.hi.trim() !== (item.title?.en || "").trim() && (
+                                <p className="text-xs font-bold text-amber-800">{item.title.hi}</p>
+                              )}
+                            </div>
+                            <p className="text-xs text-amber-900 font-semibold">🎙️ {item.instructor}</p>
+                            <p className="text-xs text-gray-600">⏰ {item.date} • {item.time}</p>
+                            {(item.venue || item.roomNumber) && (
+                              <p className="text-xs text-emerald-800 font-semibold">
+                                📍 {item.venue || "Main Hall"} {item.roomNumber ? `• ${item.roomNumber}` : ""}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                        <h3 className="text-sm font-bold text-gray-900 leading-snug">{item.title?.en}</h3>
-                        <p className="text-xs text-amber-900 font-semibold">🎙️ {item.instructor}</p>
-                        <p className="text-xs text-gray-600">⏰ {item.date} • {item.time}</p>
+
+                        <div className="flex items-center gap-2 px-4 py-3 border-t border-gray-200 bg-white/60">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditOngoing(item)}
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 flex items-center gap-1 cursor-pointer"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteOngoingCourse(item.id)}
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 flex items-center gap-1 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Delete</span>
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2 pt-2 border-t border-gray-200">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEditOngoing(item)}
-                          className="px-3 py-1.5 rounded-lg text-xs font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 flex items-center gap-1 cursor-pointer"
-                        >
-                          <Edit className="w-3.5 h-3.5" />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteOngoingCourse(item.id)}
-                          className="px-3 py-1.5 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 flex items-center gap-1 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Delete</span>
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -5232,6 +5261,16 @@ export default function AdminDashboardPage() {
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
                 />
               </div>
+              {ongoingImage && (
+                <div className="mt-2 rounded-xl overflow-hidden border border-amber-200 h-28 bg-slate-100">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={resolveImageUrlByTag(ongoingImage) || ongoingImage}
+                    alt="Banner preview"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
             </div>
 
             </div>

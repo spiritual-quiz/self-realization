@@ -3,6 +3,8 @@
 import { FormEvent, useState, useEffect } from 'react';
 import './monk.css';
 import { useLanguage } from '@/context/LanguageContext';
+import { db } from '@/lib/firebase/client';
+import { collection, addDoc } from 'firebase/firestore';
 
 type Lang = 'hi' | 'en';
 
@@ -1285,7 +1287,7 @@ function RegistrationFormCard({
             </label>
 
             {/* Age */}
-            <label className="form-label form-group-full">
+            <label className="form-label">
               <span>{c.age} *</span>
               <span className="form-label-secondary">{c.ageHint}</span>
               <div className="input-with-icon-wrap">
@@ -1298,6 +1300,23 @@ function RegistrationFormCard({
                   max="30"
                   required
                   placeholder={lang === 'hi' ? 'उदा. २३ (केवल १८ से ३० वर्ष)' : 'e.g. 23 (strictly 18 to 30 years)'}
+                />
+              </div>
+            </label>
+
+            {/* Optional Email Address */}
+            <label className="form-label">
+              <span>{lang === 'hi' ? 'ईमेल (वैकल्पिक)' : 'Email Address (Optional)'}</span>
+              <span className="form-label-secondary">
+                {lang === 'hi' ? 'संपर्क एवं सूचना हेतु (वैकल्पिक)' : 'Optional contact email'}
+              </span>
+              <div className="input-with-icon-wrap">
+                <div className="input-icon-bubble">✉️</div>
+                <input
+                  className="form-input"
+                  name="email"
+                  type="email"
+                  placeholder={lang === 'hi' ? 'उदा. name@gmail.com' : 'e.g. name@gmail.com'}
                 />
               </div>
             </label>
@@ -1582,6 +1601,7 @@ export default function LiveLikeAMonkClient() {
     const templateParams = {
       name: String(form.get('name') || ''),
       mobile: String(form.get('mobile') || ''),
+      email: String(form.get('email') || '').trim(),
       age: String(ageNum),
       track: String(form.get('track') || selectedTrack || 'Track A - कामकाजी पेशेवर (Working Professionals)'),
       status: String(form.get('status') || selectedStatus || 'नौकरीपेशा / Working Professional'),
@@ -1592,8 +1612,32 @@ export default function LiveLikeAMonkClient() {
     };
 
     try {
-      // Forward to platform notification endpoint (sends to madhavcarandas@gmail.com via EmailJS & FormSubmit)
-      await fetch('/api/notify', {
+      // 1. Save registration record directly in Firestore + local mirror for Admin dashboard visibility
+      const regRecord = {
+        classId: 'live-like-a-monk',
+        classTitle: { en: `Live Like a Monk • ${templateParams.track}`, hi: `मठवासी जीवन • ${templateParams.track}` },
+        isPaid: false,
+        price: 'Free Residential Application',
+        fullName: templateParams.name,
+        phone: templateParams.mobile,
+        email: templateParams.email || '',
+        age: templateParams.age,
+        preferredMode: templateParams.status,
+        questions: `Native: ${templateParams.nativeAddress} | Current: ${templateParams.currentAddress} | Note: ${templateParams.note}`,
+        createdAt: new Date().toISOString(),
+      };
+      try {
+        await addDoc(collection(db, 'classRegistrations'), regRecord);
+      } catch (fsErr) {
+        console.warn('Firestore save notice:', fsErr);
+      }
+      try {
+        const cached = JSON.parse(localStorage.getItem('sr_class_registrations') || '[]');
+        localStorage.setItem('sr_class_registrations', JSON.stringify([{ id: `monk-${Date.now()}`, ...regRecord }, ...cached]));
+      } catch (lsErr) {}
+
+      // 2. Forward to platform notification endpoint (Resend primary + FormSubmit fallback)
+      const notifyRes = await fetch('/api/notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1601,13 +1645,44 @@ export default function LiveLikeAMonkClient() {
           details: {
             fullName: templateParams.name,
             phone: templateParams.mobile,
+            email: templateParams.email,
             age: templateParams.age,
-            classTitle: templateParams.track,
+            classTitle: `Live Like a Monk • ${templateParams.track}`,
             preferredMode: templateParams.status,
             questions: `Native: ${templateParams.nativeAddress} | Current: ${templateParams.currentAddress} | Note: ${templateParams.note}`,
           },
         }),
       });
+      const notifyJson = await notifyRes.json().catch(() => ({}));
+
+      // 3. Browser EmailJS fallback if server email dispatch did not succeed
+      if (!notifyRes.ok || !notifyJson?.emailDispatched) {
+        try {
+          await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              service_id: 'service_1ve1iom',
+              template_id: 'template_ypw8wpq',
+              user_id: '8jCdn6vjWwsSe9CNK',
+              template_params: {
+                name: templateParams.name,
+                mobile: templateParams.mobile,
+                email: templateParams.email || 'madhavcarandas@gmail.com',
+                language: templateParams.language,
+                track: `Live Like a Monk • ${templateParams.track}`,
+                notes: templateParams.note || 'Residential Application',
+                age: templateParams.age,
+                status: templateParams.status,
+                native_address: templateParams.nativeAddress,
+                current_address: templateParams.currentAddress,
+              },
+            }),
+          });
+        } catch (ejsErr) {
+          console.warn('EmailJS fallback notice:', ejsErr);
+        }
+      }
 
       setSentSuccess(true);
     } catch (err: unknown) {

@@ -413,8 +413,9 @@ export default function CoursesCataloguePage() {
                   return (
                     <Link
                       href={`/courses/register?courseId=${c.id}`}
-                      className="w-full py-2.5 px-4 rounded-xl text-sm font-black text-sky-900 bg-gradient-to-r from-sky-50 to-blue-50 border-2 border-sky-400 hover:from-emerald-600 hover:to-teal-600 hover:text-white hover:border-emerald-600 hover:shadow-lg hover:shadow-emerald-600/30 transition-all duration-300 transform hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer text-center"
+                      className="w-full py-3 px-4 rounded-xl text-sm font-black text-white bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-amber-500 hover:via-orange-500 hover:to-amber-600 shadow-lg shadow-emerald-600/30 hover:shadow-amber-500/35 ring-2 ring-emerald-400/40 hover:ring-amber-300 transition-all duration-300 transform hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer text-center"
                     >
+                      <Sparkles className="w-4 h-4 text-amber-200 shrink-0" />
                       <span>{language === "hi" ? "नामांकन करें (Enroll Now)" : "Enroll Now"}</span>
                       <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                     </Link>

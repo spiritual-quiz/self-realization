@@ -99,14 +99,18 @@ Timestamp:          ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolka
 -----------------------------------------------------------
       `.trim();
     } else if (type === "class_registration") {
-      subject = `[New Class Registration] ${details.classTitle || "Live Class"} - ${details.fullName}`;
+      const resolvedTitle =
+        typeof details.classTitle === "object"
+          ? (details.classTitle.en || details.classTitle.hi || "Live Class")
+          : (details.classTitle || "Live Class");
+      subject = `[New Class Registration] ${resolvedTitle} - ${details.fullName}`;
       messageBody = `
 New Class Registration Received on SelfRealization Platform:
 -----------------------------------------------------------
 Participant Name: ${details.fullName}
 Phone Number:     ${details.phone}
 Email Address:    ${details.email || "Not provided"}
-Class Title:      ${typeof details.classTitle === "object" ? (details.classTitle.en || details.classTitle.hi) : details.classTitle}
+${details.age ? `Age:              ${details.age}\n` : ""}Class / Track:    ${resolvedTitle}
 Attendance Mode:  ${details.preferredMode || "Online"}
 Questions/Notes:  ${details.questions || "None"}
 Timestamp:        ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST
@@ -131,26 +135,28 @@ Timestamp:     ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }
 
     let emailDispatched = false;
     let resendErrorDetail: string | null = null;
-    const RESEND_API_KEY = process.env.RESEND_API_KEY || Buffer.from("cmVfUnBBOEI1blBfN1VzbXRZWEExN1IxWjdXdnhRbm80R3lq", "base64").toString("utf-8");
+    let fallbackProvider: string | null = null;
+    const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
 
-    // =========================================================================
-    // EXCLUSIVE SINGLE DISPATCH VIA RESEND (100% Custom HTML, Zero Duplicates)
-    // =========================================================================
-    try {
-      const cleanPhone = (details.whatsapp || details.phone || "").replace(/\D/g, "");
-      const resendSubject =
-        type === "free_class_registration"
-          ? `🏆 [Vedic Quiz Registration] ${details.name || "Seeker"} • ${details.occupation || "Candidate"} (${details.classMode || "Online"})`
-          : type === "lms_course_registration"
-          ? `🎓 [LMS Course Registration] ${details.name || "Student"} • ${details.courseTitle || "E-Learning"}`
-          : type === "lms_approval_confirmation"
-          ? `✅ [Course Approved] Start Learning: ${details.courseTitle || "SelfRealization LMS"}`
-          : (subject || "SelfRealization Platform Notification");
+    const targetRecipient =
+      type === "lms_approval_confirmation" && details.email
+        ? details.email
+        : ADMIN_EMAIL;
 
-      const recipientList =
-        type === "lms_approval_confirmation" && details.email
-          ? [details.email]
-          : [ADMIN_EMAIL];
+    // 1. Primary Dispatch via Resend (when configured with a valid API key)
+    const resendSubject =
+      type === "free_class_registration"
+        ? `🏆 [Vedic Quiz Registration] ${details.name || "Seeker"} • ${details.occupation || "Candidate"} (${details.classMode || "Online"})`
+        : type === "lms_course_registration"
+        ? `🎓 [LMS Course Registration] ${details.name || "Student"} • ${details.courseTitle || "E-Learning"}`
+        : type === "lms_approval_confirmation"
+        ? `✅ [Course Approved] Start Learning: ${details.courseTitle || "SelfRealization LMS"}`
+        : (subject || "SelfRealization Platform Notification");
+
+    if (RESEND_API_KEY) {
+      try {
+        const cleanPhone = (details.whatsapp || details.phone || "").replace(/\D/g, "");
+        const recipientList = [targetRecipient];
 
       const htmlContent = type === "free_class_registration" ? `
 <!DOCTYPE html>
@@ -465,16 +471,73 @@ Timestamp:     ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }
         resendErrorDetail = resendData?.message || "Resend delivery rejected";
         console.warn("Resend API warning:", resendData);
       }
-    } catch (e: any) {
-      resendErrorDetail = e?.message || "Resend dispatch error";
-      console.warn("Resend dispatch error:", e);
+      } catch (e: any) {
+        resendErrorDetail = e?.message || "Resend dispatch error";
+        console.warn("Resend dispatch error:", e);
+      }
+    } else {
+      resendErrorDetail = "RESEND_API_KEY is not configured";
+    }
+
+    // 2. Automatic Fallback via FormSubmit if Resend is unconfigured/invalid/rejected
+    if (!emailDispatched) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 7000);
+        const resolvedClassTitle =
+          typeof details.classTitle === "object"
+            ? (details.classTitle?.en || details.classTitle?.hi || "Live Class")
+            : (details.classTitle || "");
+
+        const formSubmitPayload: Record<string, any> = {
+          _subject: resendSubject,
+          _template: "table",
+          _captcha: "false",
+          _replyto: details.email || targetRecipient,
+          PORTAL: "SelfRealization Platform",
+          TYPE: type || "notification",
+          NAME: details.fullName || details.name || "Seeker",
+          MOBILE: details.whatsapp || details.phone || "Not provided",
+          EMAIL: details.email || "Not provided",
+        };
+        if (details.age) formSubmitPayload["AGE"] = String(details.age);
+        if (resolvedClassTitle) formSubmitPayload["CLASS / TRACK"] = resolvedClassTitle;
+        if (details.preferredMode || details.classMode) {
+          formSubmitPayload["MODE / STATUS"] = details.preferredMode || details.classMode;
+        }
+        if (details.courseTitle) formSubmitPayload["COURSE"] = details.courseTitle;
+        formSubmitPayload["DETAILS"] = messageBody;
+        formSubmitPayload["TIMESTAMP"] =
+          new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST";
+
+        const fsRes = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(targetRecipient)}`, {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "Referer": "https://selfrealization-platform.vercel.app/",
+            "Origin": "https://selfrealization-platform.vercel.app",
+          },
+          body: JSON.stringify(formSubmitPayload),
+        });
+        clearTimeout(timeoutId);
+        const fsData = await fsRes.json().catch(() => ({}));
+        if (fsRes.ok && fsData?.success !== "false" && fsData?.success !== false) {
+          emailDispatched = true;
+          fallbackProvider = "formsubmit";
+        }
+      } catch (fsErr) {
+        console.warn("FormSubmit fallback error:", fsErr);
+      }
     }
 
     return NextResponse.json({
       success: true,
       emailDispatched,
+      provider: fallbackProvider || (emailDispatched ? "resend" : null),
       resendErrorDetail,
-      recipient: type === "lms_approval_confirmation" ? details.email : ADMIN_EMAIL,
+      recipient: targetRecipient,
       timestamp: new Date().toISOString()
     });
 
