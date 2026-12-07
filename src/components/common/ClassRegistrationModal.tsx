@@ -33,6 +33,7 @@ export interface ClassItem {
   venue?: string;
   roomNumber?: string;
   whatsappGroupUrl?: string;
+  isCertificate?: boolean;
   instructor: string;
   hours?: string;
 }

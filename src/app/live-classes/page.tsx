@@ -40,6 +40,7 @@ const normalizeClassItem = (id: string, data: any): ClassItem => ({
   venue: data.venue || "",
   roomNumber: data.roomNumber || "",
   whatsappGroupUrl: data.whatsappGroupUrl || "",
+  isCertificate: data.isCertificate !== false,
   instructor: data.instructor || "Vedic Faculty",
   hours: data.hours || "",
 });
@@ -252,11 +253,13 @@ export default function LiveClassesPage() {
                   <span className="text-sky-700 font-bold">Start date - {item.date}</span>
                 </div>
 
-                {/* Certificate Badge */}
-                <div className="flex items-center gap-1.5 text-xs text-amber-600 font-semibold">
-                  <Award className="w-4 h-4 text-amber-500" />
-                  <span>Certificate Course</span>
-                </div>
+                {/* Certificate Badge (only when enabled in Admin) */}
+                {item.isCertificate !== false && (
+                  <div className="flex items-center gap-1.5 text-xs text-amber-600 font-semibold">
+                    <Award className="w-4 h-4 text-amber-500" />
+                    <span>Certificate Course</span>
+                  </div>
+                )}
 
                 {/* Venue & Room Details */}
                 <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70 text-[11px] text-slate-700 space-y-1">

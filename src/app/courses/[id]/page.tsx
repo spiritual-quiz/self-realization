@@ -120,6 +120,7 @@ function normalizeRawCourseToLMS(raw: any): LMSCourse {
     duration: raw.duration || "4 Hours",
     price: raw.price || "Free Access",
     isPaid: Boolean(raw.isPaid),
+    isCertificate: raw.isCertificate !== false,
     instructor: raw.instructor || "ISKCON NVCC Scholars",
     thumbnail: raw.thumbnail || raw.image || "",
     whatsappGroupUrl: raw.whatsappGroupUrl || "",
@@ -889,18 +890,20 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
                   </span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("certificate")}
-                  className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                    activeTab === "certificate"
-                      ? "bg-amber-600 text-white shadow-sm"
-                      : "text-amber-900 hover:bg-amber-100/60"
-                  }`}
-                >
-                  <Award className="w-4 h-4" />
-                  <span>{language === "hi" ? "अंतिम प्रमाण-पत्र" : "Final Certificate"}</span>
-                </button>
+                {course.isCertificate !== false && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("certificate")}
+                    className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                      activeTab === "certificate"
+                        ? "bg-amber-600 text-white shadow-sm"
+                        : "text-amber-900 hover:bg-amber-100/60"
+                    }`}
+                  >
+                    <Award className="w-4 h-4" />
+                    <span>{language === "hi" ? "अंतिम प्रमाण-पत्र" : "Final Certificate"}</span>
+                  </button>
+                )}
               </div>
 
               <div className="p-6 sm:p-8">
@@ -1202,7 +1205,7 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
                               </button>
                             )}
 
-                            {isEligibleForFinalCertificate && (
+                            {course.isCertificate !== false && isEligibleForFinalCertificate && (
                               <button
                                 type="button"
                                 onClick={() => setActiveTab("certificate")}

@@ -42,6 +42,7 @@ export interface LMSCourse {
   duration: string;
   price: string;
   isPaid: boolean;
+  isCertificate?: boolean;
   instructor: string;
   thumbnail: string;
   whatsappGroupUrl?: string;

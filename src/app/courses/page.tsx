@@ -369,11 +369,13 @@ export default function CoursesCataloguePage() {
                     </span>
                   </div>
 
-                  {/* Certificate Badge */}
-                  <div className="flex items-center gap-1.5 text-xs text-amber-600 font-semibold">
-                    <Award className="w-4 h-4 text-amber-500" />
-                    <span>Certificate Course</span>
-                  </div>
+                  {/* Certificate Badge (only when enabled in Admin) */}
+                  {c.isCertificate !== false && (
+                    <div className="flex items-center gap-1.5 text-xs text-amber-600 font-semibold">
+                      <Award className="w-4 h-4 text-amber-500" />
+                      <span>Certificate Course</span>
+                    </div>
+                  )}
 
                   {/* Module Count */}
                   <div className="p-2 bg-slate-50 rounded-xl border border-slate-200/70 text-[11px] text-slate-700 flex items-center justify-between">

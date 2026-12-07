@@ -388,6 +388,7 @@ export default function AdminDashboardPage() {
   const [lmsLessons, setLmsLessons] = useState("6 Lessons");
   const [lmsIsPaid, setLmsIsPaid] = useState(false);
   const [lmsPrice, setLmsPrice] = useState("Free Access");
+  const [lmsIsCertificate, setLmsIsCertificate] = useState(true);
   const [lmsImage, setLmsImage] = useState("bhakti-vaibhava");
   const [lmsWhatsappUrl, setLmsWhatsappUrl] = useState("https://chat.whatsapp.com/SelfRealizationLMS");
   const [lmsModules, setLmsModules] = useState<
@@ -430,6 +431,7 @@ export default function AdminDashboardPage() {
   const [ongoingStatus, setOngoingStatus] = useState<"Ongoing" | "Upcoming" | "Completed">("Ongoing");
   const [ongoingIsPaid, setOngoingIsPaid] = useState(false);
   const [ongoingPrice, setOngoingPrice] = useState("Free Access");
+  const [ongoingIsCertificate, setOngoingIsCertificate] = useState(true);
   const [ongoingDescEn, setOngoingDescEn] = useState("");
   const [ongoingDescHi, setOngoingDescHi] = useState("");
   const [ongoingVenue, setOngoingVenue] = useState("Main Temple Hall");
@@ -1078,6 +1080,7 @@ export default function AdminDashboardPage() {
     setLmsLessons("1 Lesson");
     setLmsIsPaid(false);
     setLmsPrice("Free Access");
+    setLmsIsCertificate(true);
     setLmsImage("bhakti-vaibhava");
     setLmsWhatsappUrl("https://chat.whatsapp.com/SelfRealizationLMS");
     setLmsModules([
@@ -1102,6 +1105,7 @@ export default function AdminDashboardPage() {
     setLmsLessons(c.lessons || (c.modules ? `${c.modules.length} Lessons` : "6 Lessons"));
     setLmsIsPaid(Boolean(c.isPaid));
     setLmsPrice(c.price || "Free Access");
+    setLmsIsCertificate(c.isCertificate !== false);
     setLmsImage(c.thumbnail || c.image || "bhakti-vaibhava");
     setLmsWhatsappUrl(c.whatsappGroupUrl || "https://chat.whatsapp.com/SelfRealizationLMS");
     const initialModules =
@@ -1257,6 +1261,7 @@ export default function AdminDashboardPage() {
       lessons: lmsLessons.trim() || `${validModules.length || 1} Lessons`,
       isPaid: lmsIsPaid,
       price: lmsIsPaid ? (lmsPrice.trim() || "₹499") : "Free Access",
+      isCertificate: lmsIsCertificate,
       image: resolvedImage,
       thumbnail: resolvedImage,
       whatsappGroupUrl: lmsWhatsappUrl.trim(),
@@ -1359,6 +1364,7 @@ export default function AdminDashboardPage() {
     setOngoingStatus("Ongoing");
     setOngoingIsPaid(false);
     setOngoingPrice("Free Access");
+    setOngoingIsCertificate(true);
     setOngoingDescEn("");
     setOngoingDescHi("");
     setOngoingVenue("Main Temple Hall");
@@ -1381,6 +1387,7 @@ export default function AdminDashboardPage() {
     setOngoingStatus(c.status || "Ongoing");
     setOngoingIsPaid(c.isPaid || false);
     setOngoingPrice(c.price || "Free Access");
+    setOngoingIsCertificate(c.isCertificate !== false);
     setOngoingDescEn(c.description?.en || "");
     setOngoingDescHi(c.description?.hi || "");
     setOngoingVenue(c.venue || "Main Temple Hall");
@@ -1403,6 +1410,7 @@ export default function AdminDashboardPage() {
       status: ongoingStatus,
       isPaid: ongoingIsPaid,
       price: ongoingIsPaid ? ongoingPrice : "Free Access",
+      isCertificate: ongoingIsCertificate,
       description: { en: ongoingDescEn, hi: ongoingDescHi || ongoingDescEn },
       venue: ongoingVenue,
       roomNumber: ongoingRoomNumber,
@@ -5190,6 +5198,21 @@ export default function AdminDashboardPage() {
               )}
             </div>
 
+            <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 flex items-center justify-between gap-3">
+              <label className="flex items-center gap-2.5 text-xs font-bold text-amber-950 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={ongoingIsCertificate}
+                  onChange={(e) => setOngoingIsCertificate(e.target.checked)}
+                  className="w-4 h-4 accent-amber-600 rounded cursor-pointer"
+                />
+                <span>🏆 Certificate Course</span>
+              </label>
+              <span className="text-[11px] font-semibold text-amber-800">
+                {ongoingIsCertificate ? "Certificate badge enabled" : "No certificate badge"}
+              </span>
+            </div>
+
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">Description (English)</label>
               <textarea
@@ -5454,6 +5477,22 @@ export default function AdminDashboardPage() {
                   />
                 </div>
               )}
+            </div>
+
+            {/* Certificate Course Option */}
+            <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-3">
+              <label className="flex items-center gap-2.5 text-xs font-bold text-emerald-950 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={lmsIsCertificate}
+                  onChange={(e) => setLmsIsCertificate(e.target.checked)}
+                  className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
+                />
+                <span>🏆 Certificate Course</span>
+              </label>
+              <span className="text-[11px] font-semibold text-emerald-800">
+                {lmsIsCertificate ? "Final certificate & badge enabled" : "No certificate issued"}
+              </span>
             </div>
 
             {/* Single-Language Description */}
