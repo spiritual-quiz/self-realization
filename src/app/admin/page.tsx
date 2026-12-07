@@ -164,6 +164,7 @@ export default function AdminDashboardPage() {
 
   // Devotional Image Library State (Separate Banner vs Question images)
   const [imageAssets, setImageAssets] = useState<ImageAsset[]>(DEFAULT_IMAGE_LIBRARY);
+  const [editingImageId, setEditingImageId] = useState<string | null>(null);
   const [newImageTargetType, setNewImageTargetType] = useState<"banner" | "question">("banner");
   const [newImageTag, setNewImageTag] = useState("");
   const [newImageTitle, setNewImageTitle] = useState("");
@@ -908,6 +909,18 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleOpenEditImage = (asset: ImageAsset) => {
+    setEditingImageId(asset.id);
+    setNewImageTag(asset.name);
+    setNewImageTitle(asset.title);
+    setNewImageCategory(asset.category || "Deity");
+    setNewImageUrl(asset.url);
+    setNewImageTargetType(asset.targetType || (mediaActiveSubTab === "questions" ? "question" : "banner"));
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 180, behavior: "smooth" });
+    }
+  };
+
   const handleSaveNewImage = async () => {
     if (!newImageTag.trim()) {
       alert("Please provide an image name/tag (e.g. krishna, rama, vishnu).");
@@ -917,9 +930,15 @@ export default function AdminDashboardPage() {
       alert("Please upload an image or provide an image URL.");
       return;
     }
+    const previousAsset = editingImageId
+      ? imageAssets.find((a) => a.id === editingImageId)
+      : imageAssets.find((a) => a.url.trim() === newImageUrl.trim());
+    const oldTag = previousAsset?.name?.trim().toLowerCase();
+    const newTag = newImageTag.trim().toLowerCase();
+
     const asset: ImageAsset = {
-      id: `img-${Date.now()}`,
-      name: newImageTag.trim().toLowerCase(),
+      id: editingImageId || previousAsset?.id || `img-${Date.now()}`,
+      name: newTag,
       title: newImageTitle.trim() || newImageTag.trim(),
       url: newImageUrl.trim(),
       category: newImageCategory,
@@ -927,6 +946,37 @@ export default function AdminDashboardPage() {
     };
     const updated = await saveImageToLibrary(asset);
     setImageAssets(updated);
+
+    // Keep quiz/course references pointing to the renamed tag cleanly
+    if (oldTag && oldTag !== newTag) {
+      const updatedQuizzes = customQuizzes.map((q) => {
+        let changed = false;
+        const nextQ = { ...q };
+        if (typeof nextQ.image === "string" && nextQ.image.trim().toLowerCase() === oldTag) {
+          nextQ.image = newTag;
+          changed = true;
+        }
+        if (Array.isArray(nextQ.questions)) {
+          nextQ.questions = nextQ.questions.map((ques: any) => {
+            if (typeof ques.imageUrl === "string" && ques.imageUrl.trim().toLowerCase() === oldTag) {
+              changed = true;
+              return { ...ques, imageUrl: newTag };
+            }
+            return ques;
+          });
+        }
+        if (changed) {
+          setDoc(doc(db, "quizzes", q.id), nextQ, { merge: true }).catch(() => {});
+        }
+        return nextQ;
+      });
+      setCustomQuizzes(updatedQuizzes);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("sr_custom_quizzes", JSON.stringify(updatedQuizzes));
+      }
+    }
+
+    setEditingImageId(null);
     setNewImageTag("");
     setNewImageTitle("");
     setNewImageUrl("");
@@ -3464,12 +3514,12 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              {/* Upload New Image to Library */}
+              {/* Upload / Edit Image to Library */}
               <div className="bg-white rounded-3xl p-6 sm:p-8 border border-amber-200 shadow-sm space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                   <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                    <Upload className="w-4 h-4 text-amber-600" />
-                    <span>Upload Image to Library</span>
+                    {editingImageId ? <Edit className="w-4 h-4 text-emerald-600" /> : <Upload className="w-4 h-4 text-amber-600" />}
+                    <span>{editingImageId ? "Edit Uploaded Image Name & Details" : "Upload Image to Library"}</span>
                   </h3>
                   <span className="text-xs text-gray-500">Auto-scales to 800 × 500 px</span>
                 </div>
@@ -3555,15 +3605,29 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
-                <div className="flex justify-end pt-3 border-t border-gray-100">
+                <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
+                  {editingImageId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingImageId(null);
+                        setNewImageTag("");
+                        setNewImageTitle("");
+                        setNewImageUrl("");
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs cursor-pointer"
+                    >
+                      Cancel Edit
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleSaveNewImage}
                     disabled={imageUploading}
                     className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs cursor-pointer shadow-md flex items-center gap-1.5"
                   >
-                    <Plus className="w-4 h-4" />
-                    <span>Save to Image Library</span>
+                    {editingImageId ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                    <span>{editingImageId ? "Update Image" : "Save to Image Library"}</span>
                   </button>
                 </div>
               </div>
@@ -3576,7 +3640,7 @@ export default function AdminDashboardPage() {
                       <Sparkles className="w-4 h-4 text-amber-600" />
                       <span>Available Tagged Images ({imageAssets.length})</span>
                     </h3>
-                    <p className="text-xs text-gray-500">Click any tag to copy it. Use in quiz questions, course thumbnails, or LMS.</p>
+                    <p className="text-xs text-gray-500">Click any tag to copy it, or click Edit to rename without duplicating.</p>
                   </div>
                 </div>
 
@@ -3620,7 +3684,15 @@ export default function AdminDashboardPage() {
                         </div>
 
                         <div className="flex items-center justify-between pt-2 border-t border-gray-100 text-[10px] text-gray-500">
-                          <span>800 × 500 px</span>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditImage(asset)}
+                            className="text-amber-700 hover:text-amber-900 font-bold flex items-center gap-0.5 cursor-pointer"
+                            title="Rename or edit image"
+                          >
+                            <Edit className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteImage(asset.id)}

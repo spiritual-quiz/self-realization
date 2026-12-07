@@ -47,22 +47,62 @@ export async function fetchImageLibraryFromFirestore(): Promise<ImageAsset[]> {
 
 export async function saveImageToLibrary(asset: ImageAsset): Promise<ImageAsset[]> {
   const current = getStoredImageLibrary();
-  const existingIdx = current.findIndex(a => a.name.toLowerCase() === asset.name.toLowerCase() || a.id === asset.id);
-  let updated: ImageAsset[];
-  if (existingIdx >= 0) {
-    updated = [...current];
-    updated[existingIdx] = asset;
-  } else {
-    updated = [asset, ...current];
-  }
+  const normalizedName = asset.name.trim().toLowerCase();
+  const normalizedUrl = (asset.url || "").trim();
+
+  // Match by id, same tag name, OR exact same image data/URL so renaming never leaves duplicate copies
+  const matchedEntries = current.filter(
+    (a) =>
+      a.id === asset.id ||
+      a.name.trim().toLowerCase() === normalizedName ||
+      (normalizedUrl && (a.url || "").trim() === normalizedUrl)
+  );
+
+  // Preserve the existing primary ID when renaming an existing image
+  const primaryId = matchedEntries[0]?.id || asset.id;
+  const finalAsset: ImageAsset = {
+    ...asset,
+    id: primaryId,
+    name: normalizedName,
+    url: normalizedUrl,
+  };
+
+  const remaining = current.filter(
+    (a) =>
+      a.id !== asset.id &&
+      a.id !== primaryId &&
+      a.name.trim().toLowerCase() !== normalizedName &&
+      !(normalizedUrl && (a.url || "").trim() === normalizedUrl)
+  );
+
+  const updated =
+    matchedEntries.length > 0
+      ? current
+          .map((a) => (a.id === primaryId ? finalAsset : a))
+          .filter(
+            (a) =>
+              a.id === primaryId ||
+              (a.name.trim().toLowerCase() !== normalizedName &&
+                !(normalizedUrl && (a.url || "").trim() === normalizedUrl))
+          )
+      : [finalAsset, ...remaining];
 
   if (typeof window !== "undefined") {
     localStorage.setItem("sr_image_library", JSON.stringify(updated));
   }
 
-  // Persist directly to Firestore cloud database
+  // Persist primary doc cleanly and delete any extra stale duplicate docs in Firestore
   try {
-    await setDoc(doc(db, "images", asset.id), asset);
+    await setDoc(doc(db, "images", finalAsset.id), finalAsset);
+    const staleIds = matchedEntries
+      .map((m) => m.id)
+      .filter((id) => id && id !== finalAsset.id);
+    if (asset.id && asset.id !== finalAsset.id && !staleIds.includes(asset.id)) {
+      staleIds.push(asset.id);
+    }
+    await Promise.allSettled(
+      staleIds.map((staleId) => deleteDoc(doc(db, "images", staleId)))
+    );
   } catch (e) {
     console.warn("Could not save image to Firestore:", e);
   }

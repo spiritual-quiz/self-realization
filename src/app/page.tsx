@@ -36,6 +36,45 @@ export default function HomePage() {
   const { t, language } = useLanguage();
   const [selectedClass, setSelectedClass] = React.useState<ClassItem | null>(null);
 
+  // Sacred Temple Darshan Hero Carousel: rv2 -> GV -> JBS2 -> Balaji (3s auto-slide)
+  const deitySlides = React.useMemo(
+    () => [
+      {
+        id: "rv2",
+        src: "/images/deities/rv2.jpg",
+        title: language === "hi" ? "श्री श्री राधा वृन्दावनचन्द्र" : "Śrī Śrī Rādhā Vṛndāvanacandra",
+        subtitle: language === "hi" ? "इस्कॉन एनवीसीसी पुणे" : "ISKCON NVCC Pune",
+      },
+      {
+        id: "gv",
+        src: "/images/deities/gv.jpg",
+        title: language === "hi" ? "श्री श्री गौर निताई" : "Śrī Śrī Gaura Nitāi",
+        subtitle: language === "hi" ? "इस्कॉन एनवीसीसी पुणे" : "ISKCON NVCC Pune",
+      },
+      {
+        id: "jbs2",
+        src: "/images/deities/jbs2.jpg",
+        title: language === "hi" ? "श्री श्री जगन्नाथ बलदेव सुभद्रा" : "Śrī Śrī Jagannātha Baladeva Subhadrā",
+        subtitle: language === "hi" ? "इस्कॉन एनवीसीसी पुणे" : "ISKCON NVCC Pune",
+      },
+      {
+        id: "balaji",
+        src: "/images/deities/balaji.jpg",
+        title: language === "hi" ? "श्री वेंकटेश्वर बालाजी" : "Śrī Veṅkaṭeśvara Bālājī",
+        subtitle: language === "hi" ? "इस्कॉन एनवीसीसी पुणे" : "ISKCON NVCC Pune",
+      },
+    ],
+    [language]
+  );
+  const [activeDeitySlide, setActiveDeitySlide] = React.useState(0);
+
+  React.useEffect(() => {
+    const interval = setInterval(() => {
+      setActiveDeitySlide((prev) => (prev + 1) % deitySlides.length);
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [deitySlides.length]);
+
   // Contact Form State
   const [contactName, setContactName] = React.useState("");
   const [contactPhone, setContactPhone] = React.useState("");
@@ -263,10 +302,94 @@ export default function HomePage() {
   }, [t.upcomingClasses.freeTag, t.upcomingClasses.paidTag]);
 
   return (
-    <div className="space-y-16 sm:space-y-24 pb-20 overflow-hidden">
+    <div className="space-y-12 sm:space-y-16 pb-20 overflow-hidden">
+
+      {/* 0. SACRED DEITY DARSHAN AUTO-CAROUSEL BELOW MENU (rv2 -> GV -> JBS2 -> Balaji every 3s) */}
+      <section aria-label="Temple Deity Darshan Showcase" className="w-full relative overflow-hidden bg-gradient-to-b from-[#160b05] via-[#2b1407] to-[#120804] border-b-4 border-amber-500/70 shadow-2xl">
+        <div className="relative w-full h-[340px] sm:h-[460px] md:h-[540px] lg:h-[600px]">
+          {deitySlides.map((slide, idx) => {
+            const isActive = idx === activeDeitySlide;
+            return (
+              <div
+                key={slide.id}
+                className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
+                  isActive ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none"
+                }`}
+              >
+                {/* Atmospheric Blurred Backdrop filling wide screens seamlessly */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={slide.src}
+                  alt=""
+                  aria-hidden="true"
+                  loading="eager"
+                  className="absolute inset-0 w-full h-full object-cover scale-110 blur-xl opacity-35 select-none pointer-events-none"
+                />
+                {/* Foreground Full-Resolution Crisp Deity Image (Never cropped or distorted) */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={slide.src}
+                  alt={slide.title}
+                  loading="eager"
+                  fetchPriority={idx === 0 ? "high" : "auto"}
+                  className="relative z-10 w-full h-full object-contain mx-auto drop-shadow-[0_12px_35px_rgba(0,0,0,0.85)]"
+                />
+                {/* Bottom Gradient Vignette */}
+                <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/80 via-black/30 to-transparent z-20 pointer-events-none" />
+              </div>
+            );
+          })}
+
+          {/* Previous / Next Subtle Arrows */}
+          <button
+            type="button"
+            onClick={() => setActiveDeitySlide((prev) => (prev - 1 + deitySlides.length) % deitySlides.length)}
+            aria-label="Previous Deity"
+            className="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-black/45 hover:bg-amber-600/90 text-amber-100 border border-amber-400/40 backdrop-blur-xs flex items-center justify-center transition-all cursor-pointer shadow-lg text-lg font-bold"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveDeitySlide((prev) => (prev + 1) % deitySlides.length)}
+            aria-label="Next Deity"
+            className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-black/45 hover:bg-amber-600/90 text-amber-100 border border-amber-400/40 backdrop-blur-xs flex items-center justify-center transition-all cursor-pointer shadow-lg text-lg font-bold"
+          >
+            ›
+          </button>
+
+          {/* Bottom Caption & 3-Second Slide Indicators */}
+          <div className="absolute inset-x-0 bottom-3 sm:bottom-5 z-30 max-w-7xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+            <div className="px-4 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-amber-400/40 text-center sm:text-left shadow-lg">
+              <p className="text-xs sm:text-sm font-black text-amber-200 tracking-wide">
+                {deitySlides[activeDeitySlide].title}
+              </p>
+              <p className="text-[10px] text-emerald-300 font-semibold uppercase tracking-widest">
+                {deitySlides[activeDeitySlide].subtitle}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/15">
+              {deitySlides.map((s, idx) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setActiveDeitySlide(idx)}
+                  aria-label={`Show ${s.title}`}
+                  className={`h-2 rounded-full transition-all cursor-pointer ${
+                    idx === activeDeitySlide
+                      ? "w-7 bg-gradient-to-r from-amber-400 to-emerald-400 shadow-sm"
+                      : "w-2 bg-white/45 hover:bg-white/80"
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
       
       {/* 1. HERO SECTION */}
-      <section className="relative pt-10 sm:pt-16 pb-16 sm:pb-24 bg-gradient-to-b from-emerald-50/50 via-transparent to-transparent border-b border-emerald-500/20">
+      <section className="relative pt-4 sm:pt-8 pb-12 sm:pb-16 bg-gradient-to-b from-emerald-50/50 via-transparent to-transparent border-b border-emerald-500/20">
         {/* Subtle decorative background circles */}
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-gradient-to-tr from-emerald-200/20 to-teal-200/20 rounded-full blur-3xl pointer-events-none -z-10" />
 

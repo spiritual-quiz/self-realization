@@ -34,7 +34,9 @@ import {
   AlertCircle,
   Volume2,
   VolumeX,
-  Palette
+  Palette,
+  BookOpen,
+  GraduationCap
 } from "lucide-react";
 import LotusAccent from "@/components/devotional/LotusAccent";
 import { parseCSVToQuestions, SAMPLE_CSV_CONTENT, ParsedQuizQuestion } from "@/lib/csvQuizHelper";
@@ -348,6 +350,16 @@ function QuizPlayInner() {
   const audioContextRef = useRef<AudioContext | null>(null);
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const autoAdvanceRef = useRef<NodeJS.Timeout | null>(null);
+  const regEmailInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (showClassRegisterModal && !classFormSubmitted) {
+      const id = setTimeout(() => {
+        regEmailInputRef.current?.focus();
+      }, 80);
+      return () => clearTimeout(id);
+    }
+  }, [showClassRegisterModal, classFormSubmitted]);
 
   // Web Audio Context Synthesizer Fallback (100% reliable on iOS & Android mobile + Desktop)
   const playSynthesizedChime = (type: "correct" | "wrong") => {
@@ -1399,12 +1411,14 @@ function QuizPlayInner() {
                       />
                     </div>
 
-                    {/* 2. Email */}
+                    {/* 2. Email (Focused automatically since Name is pre-filled) */}
                     <div>
                       <label className="block text-[11px] sm:text-xs font-bold text-amber-950 mb-1">
                         ईमेल आईडी / Email ID <span className="text-rose-600">*</span>
                       </label>
                       <input
+                        ref={regEmailInputRef}
+                        autoFocus
                         type="email"
                         required
                         value={classFormData.email}
@@ -1799,18 +1813,15 @@ function QuizPlayInner() {
         </div>
 
         {/* DETAILED QUESTION & ANSWER REVIEW (Collapsible / Expandable Accordion) */}
-        <div className="hide-on-cert-only bg-white rounded-3xl border border-amber-200 shadow-lg overflow-hidden transition-all">
-          <div 
-            onClick={() => setShowReviewDetails(!showReviewDetails)}
-            className="p-5 sm:p-6 bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 flex flex-col sm:flex-row items-center justify-between gap-4 cursor-pointer hover:bg-amber-100/60 transition-colors"
-          >
+        <div className="hide-on-cert-only bg-white rounded-3xl border border-amber-200 shadow-lg overflow-hidden transition-all cursor-default">
+          <div className="p-5 sm:p-6 bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="text-center sm:text-left">
               <h3 className="text-lg sm:text-xl font-black text-gray-900 flex items-center justify-center sm:justify-start gap-2">
                 <FileText className="w-5 h-5 text-amber-600" />
-                <span>Detailed Question Review & Explanations</span>
+                <span>Detailed Question Review &amp; Explanations</span>
               </h3>
-              <p className="text-xs text-gray-600 mt-1">
-                विस्तृत प्रश्न एवं उत्तर समीक्षा • {showReviewDetails ? "Click to collapse / छिपाने के लिए क्लिक करें" : "Click to expand complete explanations / पूर्ण विवरण देखने के लिए क्लिक करें"}
+              <p className="text-xs font-semibold text-gray-700 mt-1">
+                विस्तृत प्रश्न एवं उत्तर समीक्षा • {showReviewDetails ? "Hide details / विवरण छुपाएं" : "View complete Hindi & English explanations"}
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -1819,10 +1830,7 @@ function QuizPlayInner() {
               </span>
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowReviewDetails(!showReviewDetails);
-                }}
+                onClick={() => setShowReviewDetails(!showReviewDetails)}
                 className="px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 text-white shadow-md flex items-center gap-1.5 cursor-pointer shrink-0 transition-transform active:scale-95"
               >
                 <span>{showReviewDetails ? "Hide Review ▲" : "View Detailed Review ▼"}</span>
@@ -1831,73 +1839,98 @@ function QuizPlayInner() {
           </div>
 
           {showReviewDetails && (
-            <div className="p-6 sm:p-8 space-y-6 border-t border-amber-200/80 animate-fade-in">
+            <div className="p-5 sm:p-8 space-y-5 border-t border-amber-200/80 animate-fade-in cursor-default">
               <div className="space-y-4">
                 {questions.map((q, idx) => {
                   const log = answersLog.find((a) => a.questionId === q.id);
                   const isCorrect = log?.isCorrect;
+                  const selectedKey = log?.selected && log.selected !== "TIMEOUT" ? (log.selected as "A" | "B" | "C" | "D") : null;
+                  const selectedOpt = selectedKey ? q.options[selectedKey] : null;
+                  const correctOpt = q.options[q.correctAnswer];
 
                   return (
                     <div
                       key={q.id}
                       className={`p-4 sm:p-5 rounded-2xl border-2 space-y-3 ${
                         isCorrect
-                          ? "bg-emerald-50/40 border-emerald-200"
-                          : "bg-rose-50/40 border-rose-200"
+                          ? "bg-emerald-50/40 border-emerald-300"
+                          : "bg-rose-50/40 border-rose-300"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-4">
-                        <div className="space-y-1">
+                        <div className="space-y-1.5">
                           <div className="flex items-center gap-2">
                             <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white ${isCorrect ? "bg-emerald-600" : "bg-rose-600"}`}>
                               {idx + 1}
                             </span>
                             <span className={`text-xs font-bold uppercase tracking-wider ${isCorrect ? "text-emerald-700" : "text-rose-700"}`}>
-                              {isCorrect ? "Correct Answer ✓" : "Incorrect Answer ✕"}
+                              {isCorrect ? "Correct Answer / सही उत्तर ✓" : "Incorrect Answer / गलत उत्तर ✕"}
                             </span>
                           </div>
-                          <h4 className="text-sm sm:text-base font-bold text-gray-900">
-                            {q.question.hi}
-                          </h4>
-                          <p className="text-xs text-gray-500 italic">
-                            {q.question.en}
-                          </p>
+                          {q.question.hi && (
+                            <h4 className="text-sm sm:text-base font-bold text-gray-950 leading-snug">
+                              {q.question.hi}
+                            </h4>
+                          )}
+                          {q.question.en && q.question.en.trim() !== (q.question.hi || "").trim() && (
+                            <p className="text-sm sm:text-base font-bold text-gray-900 leading-snug">
+                              {q.question.en}
+                            </p>
+                          )}
                         </div>
 
-                        <span className="text-xs font-mono font-bold text-amber-800 bg-amber-100/70 px-2 py-1 rounded-md shrink-0">
+                        <span className="text-xs font-mono font-bold text-amber-900 bg-amber-100 px-2.5 py-1 rounded-md shrink-0 border border-amber-200">
                           {q.points} Pts
                         </span>
                       </div>
 
-                      {/* Selected vs Correct Comparison */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
-                        <div className={`p-3 rounded-xl border ${isCorrect ? "bg-emerald-100/60 border-emerald-300 text-emerald-950" : "bg-rose-100/60 border-rose-300 text-rose-950"}`}>
-                          <p className="font-bold text-[10px] uppercase tracking-wider mb-0.5">Your Selected Answer:</p>
-                          <p className="font-semibold">
-                            {log?.selected && log.selected !== "TIMEOUT" ? (
-                              <>
-                                Option {log.selected}: {q.options[log.selected as 'A'|'B'|'C'|'D']?.hi}
-                              </>
-                            ) : (
-                              "Timed Out (No Answer)"
-                            )}
+                      {/* Selected vs Correct Comparison (Bilingual: Hindi + English) */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs sm:text-sm">
+                        <div className={`p-3.5 rounded-xl border ${isCorrect ? "bg-emerald-100/70 border-emerald-300 text-emerald-950" : "bg-rose-100/70 border-rose-300 text-rose-950"}`}>
+                          <p className="font-black text-[11px] uppercase tracking-wider mb-1">
+                            आपने चुना / Your Selected Answer:
                           </p>
+                          {selectedOpt ? (
+                            <div className="space-y-0.5 font-bold">
+                              {selectedOpt.hi && <p>Option {selectedKey}: {selectedOpt.hi}</p>}
+                              {selectedOpt.en && selectedOpt.en.trim() !== (selectedOpt.hi || "").trim() && (
+                                <p className="text-gray-900">Option {selectedKey}: {selectedOpt.en}</p>
+                              )}
+                            </div>
+                          ) : (
+                            <p className="font-bold">समय समाप्त / Timed Out (No Answer)</p>
+                          )}
                         </div>
 
-                        <div className="p-3 rounded-xl border bg-emerald-100/60 border-emerald-300 text-emerald-950">
-                          <p className="font-bold text-[10px] uppercase tracking-wider mb-0.5 text-emerald-800">Correct Answer:</p>
-                          <p className="font-semibold">
-                            Option {q.correctAnswer}: {q.options[q.correctAnswer]?.hi}
+                        <div className="p-3.5 rounded-xl border bg-emerald-100/70 border-emerald-300 text-emerald-950">
+                          <p className="font-black text-[11px] uppercase tracking-wider mb-1 text-emerald-900">
+                            सही जवाब / Correct Answer:
                           </p>
+                          <div className="space-y-0.5 font-bold">
+                            {correctOpt?.hi && <p>Option {q.correctAnswer}: {correctOpt.hi}</p>}
+                            {correctOpt?.en && correctOpt.en.trim() !== (correctOpt.hi || "").trim() && (
+                              <p className="text-emerald-950">Option {q.correctAnswer}: {correctOpt.en}</p>
+                            )}
+                          </div>
                         </div>
                       </div>
 
-                      {/* Explanation Note */}
-                      {q.explanation.hi && (
-                        <div className="p-3 bg-white/80 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-0.5">
-                          <span className="font-bold text-amber-900 text-[11px] block">शास्त्रोक्त व्याख्या / Scriptural Explanation:</span>
-                          <p>{q.explanation.hi}</p>
-                          <p className="text-gray-500 italic text-[11px]">{q.explanation.en}</p>
+                      {/* Scriptural Explanation Note (Equal Bold Font Size for Hindi & English) */}
+                      {(q.explanation.hi || q.explanation.en) && (
+                        <div className="p-4 bg-white rounded-xl border border-amber-200 text-xs sm:text-sm text-gray-900 space-y-1.5">
+                          <span className="font-black text-amber-900 text-xs uppercase tracking-wide block">
+                            शास्त्रोक्त व्याख्या / Scriptural Explanation:
+                          </span>
+                          {q.explanation.hi && (
+                            <p className="text-xs sm:text-sm font-bold text-gray-950 leading-relaxed">
+                              {q.explanation.hi}
+                            </p>
+                          )}
+                          {q.explanation.en && q.explanation.en.trim() !== (q.explanation.hi || "").trim() && (
+                            <p className="text-xs sm:text-sm font-bold text-slate-900 leading-relaxed">
+                              {q.explanation.en}
+                            </p>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1906,6 +1939,59 @@ function QuizPlayInner() {
               </div>
             </div>
           )}
+        </div>
+
+        {/* Courses, Free Classes & E-Learning LMS Promotional Banner */}
+        <div className="hide-on-cert-only rounded-3xl bg-gradient-to-br from-emerald-900 via-teal-900 to-stone-900 text-white p-6 sm:p-8 border-2 border-amber-400/70 shadow-2xl overflow-hidden relative">
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="space-y-3 max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[11px] font-black uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                <span>Continue Your Spiritual Learning Journey</span>
+              </span>
+              <h3 className="text-2xl sm:text-3xl font-black text-white leading-tight">
+                Join Our Free Classes, Live Courses &amp; E-Learning LMS Program
+              </h3>
+              <p className="text-xs sm:text-sm text-emerald-100 leading-relaxed font-medium">
+                Missed the registration popup? Enroll in our weekly Bhagavad-gītā wisdom sessions (Online &amp; Temple Hall), interactive Courses, or structured E-Learning LMS courses with video modules, quizzes &amp; official certificates.
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1 text-[11px] font-bold text-amber-200">
+                <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15">✓ Weekly Free Live Classes</span>
+                <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15">✓ Self-Paced Video LMS Courses</span>
+                <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15">✓ Verifiable Certificates</span>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
+              {!classFormSubmitted && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormError("");
+                    setShowClassRegisterModal(true);
+                  }}
+                  className="px-5 py-3 rounded-xl font-black text-xs sm:text-sm bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 hover:from-amber-300 hover:to-orange-400 text-stone-950 shadow-lg shadow-amber-500/30 flex items-center justify-center gap-2 cursor-pointer transition-transform hover:-translate-y-0.5"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Register Free for Classes Now</span>
+                </button>
+              )}
+              <Link
+                href="/live-classes"
+                className="px-5 py-2.5 rounded-xl font-black text-xs sm:text-sm bg-emerald-500 hover:bg-emerald-400 text-stone-950 shadow-md flex items-center justify-center gap-2 transition-colors"
+              >
+                <BookOpen className="w-4 h-4" />
+                <span>Explore Live &amp; Ongoing Courses →</span>
+              </Link>
+              <Link
+                href="/courses"
+                className="px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-white/15 hover:bg-white/25 text-white border border-white/30 flex items-center justify-center gap-2 transition-colors"
+              >
+                <GraduationCap className="w-4 h-4 text-amber-300" />
+                <span>Join Self-Paced E-Learning LMS →</span>
+              </Link>
+            </div>
+          </div>
         </div>
 
       </div>
