@@ -739,15 +739,13 @@ export default function HomePage() {
                   ? "एनवीसीसी पुणे मंदिर में ठहरने, ब्रह्मचारी दिनचर्या सीखने और आवेदन करने के लिए हमारी समर्पित वेबसाइट देखें।"
                   : "Visit our dedicated portal to learn about temple stays, daily schedule, and apply online."}
               </p>
-              <a
-                href="https://live-like-a-monk.vercel.app/"
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                href="/live-like-a-monk"
                 className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-xl text-sm font-bold bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white shadow-lg shadow-emerald-700/30 transition-all"
               >
                 <span>{t.monkSpotlight.exploreMonkBtn}</span>
-                <ExternalLink className="w-4 h-4" />
-              </a>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
             </div>
           </div>
         </div>

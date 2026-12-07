@@ -1636,17 +1636,23 @@ export default function LiveLikeAMonkClient() {
         localStorage.setItem('sr_class_registrations', JSON.stringify([{ id: `monk-${Date.now()}`, ...regRecord }, ...cached]));
       } catch (lsErr) {}
 
-      // 2. Forward to platform notification endpoint (Resend primary + FormSubmit fallback)
+      // 2. Forward to platform notification endpoint using dedicated Live Like a Monk template
       const notifyRes = await fetch('/api/notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          type: 'class_registration',
+          type: 'live_like_a_monk',
           details: {
             fullName: templateParams.name,
             phone: templateParams.mobile,
             email: templateParams.email,
             age: templateParams.age,
+            track: templateParams.track,
+            status: templateParams.status,
+            nativeAddress: templateParams.nativeAddress,
+            currentAddress: templateParams.currentAddress,
+            note: templateParams.note,
+            language: templateParams.language,
             classTitle: `Live Like a Monk • ${templateParams.track}`,
             preferredMode: templateParams.status,
             questions: `Native: ${templateParams.nativeAddress} | Current: ${templateParams.currentAddress} | Note: ${templateParams.note}`,

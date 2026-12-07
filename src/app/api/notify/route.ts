@@ -116,6 +116,24 @@ Questions/Notes:  ${details.questions || "None"}
 Timestamp:        ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST
 -----------------------------------------------------------
       `.trim();
+    } else if (type === "live_like_a_monk") {
+      subject = `🧘 [Live Like a Monk Application] ${details.fullName || details.name || "Seeker"} • ${details.track || "Residential Track"}`;
+      messageBody = `
+New Live Like a Monk Interest Application:
+-----------------------------------------------------------
+Applicant Name:   ${details.fullName || details.name || "N/A"}
+Mobile Number:    ${details.phone || details.mobile || "N/A"}
+Email Address:    ${details.email || "Not provided"}
+Age:              ${details.age || "N/A"} Years
+Selected Track:   ${details.track || details.classTitle || "N/A"}
+Status:           ${details.status || details.preferredMode || "N/A"}
+Native Address:   ${details.nativeAddress || "N/A"}
+Current Address:  ${details.currentAddress || "N/A"}
+Notes:            ${details.note || details.questions || "None"}
+Language:         ${details.language || "English"}
+Timestamp:        ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST
+-----------------------------------------------------------
+      `.trim();
     } else if (type === "inquiry") {
       subject = `[New Inquiry] ${details.subject || "Spiritual Inquiry"} - ${details.fullName}`;
       messageBody = `
@@ -151,6 +169,8 @@ Timestamp:     ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }
         ? `🎓 [LMS Course Registration] ${details.name || "Student"} • ${details.courseTitle || "E-Learning"}`
         : type === "lms_approval_confirmation"
         ? `✅ [Course Approved] Start Learning: ${details.courseTitle || "SelfRealization LMS"}`
+        : type === "live_like_a_monk"
+        ? `🧘 [Live Like a Monk] ${details.fullName || details.name || "Applicant"} • ${details.status || "Seeker"}`
         : (subject || "SelfRealization Platform Notification");
 
     if (RESEND_API_KEY) {
@@ -378,6 +398,107 @@ Timestamp:     ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }
             <td style="background:#ECFDF5;padding:16px 24px;text-align:center;border-top:1px solid #A7F3D0;color:#065F46;font-size:11px;font-weight:600;">
               SelfRealization E-Learning LMS • Hare Krishna Movement<br>
               Approval Notification for <strong>madhavcarandas@gmail.com</strong>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+` : type === "live_like_a_monk" ? `
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="margin:0;padding:0;background-color:#FFF7ED;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#2B180A;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#FFF7ED;padding:30px 10px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" style="max-width:620px;background:#FFFFFF;border-radius:20px;overflow:hidden;box-shadow:0 12px 36px rgba(0,0,0,0.08);border:2px solid #EA580C;">
+          <tr>
+            <td style="background:linear-gradient(135deg, #7C2D12 0%, #C2410C 50%, #EA580C 100%);padding:32px 24px;text-align:center;color:#FFFFFF;">
+              <div style="font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#FED7AA;margin-bottom:6px;">
+                ✦ ISKCON NVCC PUNE • LIVE LIKE A MONK ✦
+              </div>
+              <h1 style="margin:0;font-size:24px;font-weight:900;color:#FFFFFF;letter-spacing:-0.5px;">
+                New Residential Interest Application
+              </h1>
+              <p style="margin:8px 0 0;font-size:14px;color:#FFEDD5;font-weight:600;">
+                Submitted from SelfRealization Live Like a Monk Portal
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 28px 10px;">
+              <div style="background:#FFF7ED;border-left:4px solid #EA580C;padding:14px 16px;border-radius:8px;">
+                <p style="margin:0;font-size:13px;color:#9A3412;font-weight:700;">
+                  🧘 Track Selected: <strong>${details.track || details.classTitle || "Monastic Residency Track"}</strong>
+                </p>
+                <p style="margin:6px 0 0;font-size:12px;color:#C2410C;">
+                  <strong>${details.fullName || details.name || "Applicant"}</strong> (${details.age || "N/A"} Years) has expressed interest in Live Like a Monk residency.
+                </p>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:15px 28px 25px;">
+              <h2 style="font-size:15px;color:#9A3412;border-bottom:2px solid #FED7AA;padding-bottom:8px;margin:0 0 16px;text-transform:uppercase;letter-spacing:1px;font-weight:800;">
+                Applicant Details
+              </h2>
+              <table width="100%" cellspacing="0" cellpadding="0" style="font-size:13px;line-height:1.6;">
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;width:38%;font-weight:600;">👤 Full Name:</td>
+                  <td style="padding:9px 0;color:#111827;font-weight:800;font-size:14px;">${details.fullName || details.name || "N/A"}</td>
+                </tr>
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">📱 Mobile Number:</td>
+                  <td style="padding:9px 0;font-weight:700;">
+                    <a href="https://wa.me/91${cleanPhone.slice(-10)}" style="color:#059669;text-decoration:none;font-weight:800;">
+                      ${details.phone || details.mobile || "N/A"} 💬
+                    </a>
+                  </td>
+                </tr>
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">✉️ Email Address:</td>
+                  <td style="padding:9px 0;color:#111827;font-weight:600;">${details.email || "Not provided"}</td>
+                </tr>
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">🎂 Age:</td>
+                  <td style="padding:9px 0;color:#111827;font-weight:700;">${details.age || "N/A"} Years</td>
+                </tr>
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">💼 Occupation / Status:</td>
+                  <td style="padding:9px 0;color:#111827;font-weight:600;">${details.status || details.preferredMode || "N/A"}</td>
+                </tr>
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">📍 Current Residence:</td>
+                  <td style="padding:9px 0;color:#111827;font-weight:600;">${details.currentAddress || "N/A"}</td>
+                </tr>
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">🏡 Native Hometown:</td>
+                  <td style="padding:9px 0;color:#111827;font-weight:600;">${details.nativeAddress || "N/A"}</td>
+                </tr>
+                <tr style="border-bottom:1px solid #F3F4F6;">
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">✍️ Notes / Spiritual Info:</td>
+                  <td style="padding:9px 0;color:#111827;font-weight:600;">${details.note || "None"}</td>
+                </tr>
+                <tr>
+                  <td style="padding:9px 0;color:#6B7280;font-weight:600;">⏰ Applied On:</td>
+                  <td style="padding:9px 0;color:#6B7280;font-size:12px;">${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</td>
+                </tr>
+              </table>
+
+              <div style="margin-top:24px;text-align:center;">
+                <a href="https://wa.me/91${cleanPhone.slice(-10)}" style="display:inline-block;background:#059669;color:#FFFFFF;font-weight:800;font-size:13px;padding:12px 20px;border-radius:10px;text-decoration:none;">
+                  💬 WhatsApp Applicant
+                </a>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="background:#FFF7ED;padding:16px 24px;text-align:center;border-top:1px solid #FED7AA;color:#9A3412;font-size:11px;font-weight:600;">
+              Live Like a Monk • SelfRealization Platform<br>
+              Delivered to <strong>madhavcarandas@gmail.com</strong>
             </td>
           </tr>
         </table>
