@@ -9,7 +9,7 @@ import { resolveImageUrlByTag, fetchImageLibraryFromFirestore } from "@/lib/imag
 import { db } from "@/lib/firebase/client";
 import { collection, getDocs, query, limit, onSnapshot } from "firebase/firestore";
 import { subscribeToCatalogSync, getDeletedQuizIds } from "@/lib/catalogSync";
-import { getCardAccent } from "@/lib/cardAccents";
+import { getCardAccent, formatQuizBilingualHeading, getQuizBilingualDesc } from "@/lib/cardAccents";
 
 export default function QuizOverviewPage() {
   const { t, language } = useLanguage();
@@ -139,8 +139,8 @@ export default function QuizOverviewPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 sm:gap-8">
             {customQuizzes.map((q: any, idx: number) => {
-              const titleStr = typeof q.title === "object" ? (q.title[language] || q.title.en || q.title.hi) : q.title;
-              const descStr = q.description ? (typeof q.description === "object" ? (q.description[language] || q.description.en) : q.description) : "Test your spiritual intellect, earn marks, and receive an official verifiable devotional certificate.";
+              const titleStr = formatQuizBilingualHeading(q.title);
+              const descObj = getQuizBilingualDesc(q.description);
               const questionsCount = q.questionCount || q.questions?.length || q.questions || 10;
               const imgUrl = resolveImageUrlByTag(q.image || q.imageUrl || "krishna");
               const accent = getCardAccent(idx);
@@ -171,15 +171,26 @@ export default function QuizOverviewPage() {
                     {/* 2. Compact Card Content Body */}
                     <div className="p-3.5 sm:p-4 space-y-2">
                       
-                      {/* Quiz Title */}
+                      {/* Quiz Title (Hindi / English) */}
                       <h3 className={`text-base font-black leading-snug transition-colors line-clamp-2 ${accent.titleColor}`}>
                         {titleStr}
                       </h3>
 
-                      {/* Short Description */}
-                      <p className="text-xs text-slate-600 line-clamp-2 leading-snug">
-                        {descStr}
-                      </p>
+                      {/* Short Description (Hindi & English) */}
+                      <div className="text-xs text-slate-600 leading-snug space-y-0.5">
+                        {descObj.hi || descObj.en ? (
+                          <>
+                            {descObj.hi && <p className="font-semibold text-amber-900 line-clamp-2">{descObj.hi}</p>}
+                            {descObj.en && descObj.en !== descObj.hi && (
+                              <p className="line-clamp-2">{descObj.en}</p>
+                            )}
+                          </>
+                        ) : (
+                          <p className="line-clamp-2">
+                            Test your spiritual intellect, earn marks, and receive an official verifiable devotional certificate.
+                          </p>
+                        )}
+                      </div>
 
                       {/* Organizer & FREE Badge */}
                       <div className="flex items-center justify-between gap-2 pt-0.5">

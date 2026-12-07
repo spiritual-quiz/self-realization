@@ -100,3 +100,30 @@ export const CARD_ACCENTS: CardAccentTheme[] = [
 export function getCardAccent(index: number): CardAccentTheme {
   return CARD_ACCENTS[Math.abs(index) % CARD_ACCENTS.length];
 }
+
+/**
+ * Formats bilingual quiz headings with Hindi first followed by English:
+ * e.g. "रामायण / Ramayan"
+ */
+export function formatQuizBilingualHeading(title: any, fallback = "Vedic Quiz"): string {
+  if (!title) return fallback;
+  if (typeof title === "string") return title.trim() || fallback;
+  const hi = String(title.hi || "").trim();
+  const en = String(title.en || "").trim();
+  if (hi && en && hi.toLowerCase() !== en.toLowerCase()) {
+    return `${hi} / ${en}`;
+  }
+  return hi || en || fallback;
+}
+
+export function getQuizBilingualDesc(description: any): { hi: string; en: string } {
+  if (!description) return { hi: "", en: "" };
+  if (typeof description === "string") {
+    return { hi: "", en: description.trim() };
+  }
+  return {
+    hi: String(description.hi || "").trim(),
+    en: String(description.en || "").trim(),
+  };
+}
+

@@ -22,7 +22,7 @@ import { resolveImageUrlByTag, fetchImageLibraryFromFirestore } from "@/lib/imag
 import { db } from "@/lib/firebase/client";
 import { collection, getDocs, limit, query, onSnapshot } from "firebase/firestore";
 import { getDeletedQuizIds, subscribeToCatalogSync } from "@/lib/catalogSync";
-import { getCardAccent } from "@/lib/cardAccents";
+import { getCardAccent, formatQuizBilingualHeading, getQuizBilingualDesc } from "@/lib/cardAccents";
 import {
   fetchEnrollmentsByEmail,
   fetchCourseProgress,
@@ -447,10 +447,8 @@ export default function StudentDashboardPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
             {studentQuizzes.map((q, idx) => {
-              const titleStr = typeof q.title === "object" ? (q.title[language] || q.title.en || q.title.hi) : (q.title || "Vedic Quiz");
-              const descStr = q.description
-                ? (typeof q.description === "object" ? (q.description[language] || q.description.en || q.description.hi) : q.description)
-                : "Test your spiritual knowledge and earn an instant verifiable certificate.";
+              const titleStr = formatQuizBilingualHeading(q.title);
+              const descObj = getQuizBilingualDesc(q.description);
               const questionsCount = q.questionCount || q.questions?.length || 10;
               const imgUrl = resolveImageUrlByTag(q.image || q.imageUrl || "krishna");
               const accent = getCardAccent(idx);
@@ -481,9 +479,20 @@ export default function StudentDashboardPage() {
                       <h3 className={`text-base font-black line-clamp-2 transition-colors ${accent.titleColor}`}>
                         {titleStr}
                       </h3>
-                      <p className="text-xs text-slate-600 line-clamp-2 leading-snug">
-                        {descStr}
-                      </p>
+                      <div className="text-xs text-slate-600 leading-snug space-y-0.5">
+                        {descObj.hi || descObj.en ? (
+                          <>
+                            {descObj.hi && <p className="font-semibold text-amber-900 line-clamp-2">{descObj.hi}</p>}
+                            {descObj.en && descObj.en !== descObj.hi && (
+                              <p className="line-clamp-2">{descObj.en}</p>
+                            )}
+                          </>
+                        ) : (
+                          <p className="line-clamp-2">
+                            Test your spiritual knowledge and earn an instant verifiable certificate.
+                          </p>
+                        )}
+                      </div>
                       <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100 text-slate-600 font-semibold">
                         <span>{questionsCount} Questions</span>
                         <span className="text-emerald-700 font-bold">Total Marks: {q.totalMarks || questionsCount * 10}</span>
