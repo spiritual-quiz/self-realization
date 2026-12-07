@@ -36,7 +36,9 @@ import {
   VolumeX,
   Palette,
   BookOpen,
-  GraduationCap
+  GraduationCap,
+  MessageCircle,
+  ExternalLink
 } from "lucide-react";
 import LotusAccent from "@/components/devotional/LotusAccent";
 import { parseCSVToQuestions, SAMPLE_CSV_CONTENT, ParsedQuizQuestion } from "@/lib/csvQuizHelper";
@@ -44,6 +46,12 @@ import { generateQuizCertificatePdf } from "@/lib/pdf/certificateGenerator";
 import { db } from "@/lib/firebase/client";
 import { doc, getDoc, collection, addDoc, updateDoc } from "firebase/firestore";
 import { resolveImageUrlByTag } from "@/lib/imageLibrary";
+import {
+  WhatsappCommunityCard,
+  getStoredWhatsappCards,
+  fetchWhatsappCardsFromFirestore,
+  subscribeWhatsappCards,
+} from "@/lib/whatsappCards";
 
 // 12 Dynamic, Perfectly Harmonious Theme Combinations (Approach B: Fresh Dynamic Surprise)
 interface QuizThemeCombination {
@@ -316,6 +324,9 @@ function QuizPlayInner() {
   const [certificateId, setCertificateId] = useState("");
   const [printMode, setPrintMode] = useState<"cert-only" | "full-report">("cert-only");
   const [showReviewDetails, setShowReviewDetails] = useState<boolean>(false);
+  const [whatsappCards, setWhatsappCards] = useState<WhatsappCommunityCard[]>(() =>
+    getStoredWhatsappCards()
+  );
 
   // Free Classes Offer & Registration Modals
   const [showClassOfferModal, setShowClassOfferModal] = useState<boolean>(false);
@@ -351,6 +362,12 @@ function QuizPlayInner() {
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const autoAdvanceRef = useRef<NodeJS.Timeout | null>(null);
   const regEmailInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    fetchWhatsappCardsFromFirestore().then(setWhatsappCards).catch(() => {});
+    const unsubWa = subscribeWhatsappCards(setWhatsappCards);
+    return () => unsubWa();
+  }, []);
 
   useEffect(() => {
     if (showClassRegisterModal && !classFormSubmitted) {
@@ -1941,8 +1958,54 @@ function QuizPlayInner() {
           )}
         </div>
 
-        {/* Courses, Free Classes & E-Learning LMS Promotional Banner */}
-        <div className="hide-on-cert-only rounded-3xl bg-gradient-to-br from-emerald-900 via-teal-900 to-stone-900 text-white p-6 sm:p-8 border-2 border-amber-400/70 shadow-2xl overflow-hidden relative">
+        {/* Courses, Daily Darshan WhatsApp, Free Classes & E-Learning LMS Promotional Banner */}
+        <div className="hide-on-cert-only rounded-3xl bg-gradient-to-br from-emerald-900 via-teal-900 to-stone-900 text-white p-6 sm:p-8 border-2 border-amber-400/70 shadow-2xl overflow-hidden relative space-y-6">
+          {/* 1. First Highlighted Callout: Daily Darshan WhatsApp Group / Channel */}
+          {(() => {
+            const activeWaCard = whatsappCards.find((w) => w.active !== false);
+            if (!activeWaCard) return null;
+            const waThumb =
+              resolveImageUrlByTag(activeWaCard.image) ||
+              activeWaCard.image ||
+              "/images/deities/rv2.jpg";
+            return (
+              <div className="rounded-2xl bg-white/10 backdrop-blur-md border-2 border-emerald-400/80 p-4 sm:p-5 flex flex-col md:flex-row items-center justify-between gap-4 shadow-[0_0_25px_rgba(16,185,129,0.28)]">
+                <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+                  <div className="w-full sm:w-36 aspect-video rounded-xl overflow-hidden border-2 border-amber-300 shrink-0 bg-slate-900">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={waThumb}
+                      alt={activeWaCard.title}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500 text-stone-950 text-[10px] font-black uppercase tracking-wider">
+                      <MessageCircle className="w-3 h-3" />
+                      <span>{activeWaCard.badgeText || "Daily Darshan • WhatsApp Channel"}</span>
+                    </span>
+                    <h4 className="text-base sm:text-lg font-black text-white leading-snug">
+                      {activeWaCard.title}
+                    </h4>
+                    <p className="text-xs text-emerald-100 leading-relaxed max-w-xl">
+                      {activeWaCard.description}
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href={activeWaCard.whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full md:w-auto px-6 py-3 rounded-xl font-black text-xs sm:text-sm bg-gradient-to-r from-emerald-400 via-green-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 text-stone-950 shadow-lg flex items-center justify-center gap-2 shrink-0 transition-transform hover:-translate-y-0.5"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>{activeWaCard.buttonText || "Join Daily Darshan"}</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            );
+          })()}
+
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="space-y-3 max-w-2xl">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[11px] font-black uppercase tracking-wider">

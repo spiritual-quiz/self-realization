@@ -339,6 +339,7 @@ export default function StudentDashboardPage() {
             return (
             <div
               key={c.id}
+              style={accent.cardStyle}
               className={`bg-white rounded-2xl overflow-hidden ${accent.cardBorder} ${accent.cardAura} transition-all flex flex-col justify-between group`}
             >
               <div>
@@ -457,6 +458,7 @@ export default function StudentDashboardPage() {
               return (
                 <div
                   key={q.id}
+                  style={accent.cardStyle}
                   className={`bg-white rounded-2xl overflow-hidden ${accent.cardBorder} ${accent.cardAura} transition-all flex flex-col justify-between group`}
                 >
                   <div>

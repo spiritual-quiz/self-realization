@@ -188,6 +188,7 @@ export default function LiveClassesPage() {
           return (
           <div
             key={item.id}
+            style={accent.cardStyle}
             className={`bg-white rounded-2xl ${accent.cardBorder} ${accent.cardAura} transition-all duration-300 flex flex-col justify-between overflow-hidden group`}
           >
             <div>

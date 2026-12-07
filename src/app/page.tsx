@@ -588,7 +588,7 @@ export default function HomePage() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 sm:gap-8">
+            <div className="flex flex-wrap justify-center gap-7 sm:gap-8">
               {whatsappCardsList
                 .filter((w) => w.active !== false)
                 .map((card, idx) => {
@@ -600,7 +600,8 @@ export default function HomePage() {
                   return (
                     <div
                       key={card.id}
-                      className={`bg-white rounded-2xl ${accent.cardBorder} ${accent.cardAura} transition-all duration-300 flex flex-col justify-between overflow-hidden group`}
+                      style={accent.cardStyle}
+                      className={`w-full max-w-md bg-white rounded-2xl ${accent.cardBorder} ${accent.cardAura} transition-all duration-300 flex flex-col justify-between overflow-hidden group`}
                     >
                       <div>
                         <div className={`p-1.5 ${accent.thumbFrame}`}>
@@ -696,6 +697,7 @@ export default function HomePage() {
                 return (
                   <div
                     key={item.id}
+                    style={accent.cardStyle}
                     className={`bg-white rounded-2xl ${accent.cardBorder} ${accent.cardAura} transition-all duration-300 flex flex-col justify-between overflow-hidden group`}
                   >
                     <div>
@@ -853,6 +855,7 @@ export default function HomePage() {
                 return (
                   <div
                     key={c.id}
+                    style={accent.cardStyle}
                     className={`bg-white rounded-2xl overflow-hidden ${accent.cardBorder} ${accent.cardAura} transition-all duration-300 flex flex-col justify-between group`}
                   >
                     <div>
@@ -980,6 +983,7 @@ export default function HomePage() {
                 return (
                   <div
                     key={q.id}
+                    style={accent.cardStyle}
                     className={`bg-white text-slate-900 rounded-2xl overflow-hidden ${accent.cardBorder} ${accent.cardAura} transition-all duration-300 flex flex-col justify-between group`}
                   >
                     <div>
