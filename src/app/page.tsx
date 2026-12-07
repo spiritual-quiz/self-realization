@@ -23,13 +23,22 @@ import {
   Phone,
   Mail,
   Send,
-  Loader2
+  Loader2,
+  GraduationCap,
+  MessageCircle
 } from "lucide-react";
 import LotusAccent from "@/components/devotional/LotusAccent";
 import ClassRegistrationModal, { ClassItem } from "@/components/common/ClassRegistrationModal";
 import { db } from "@/lib/firebase/client";
 import { collection, addDoc, serverTimestamp, onSnapshot, query, limit } from "firebase/firestore";
 import { subscribeToCatalogSync, getDeletedCourseIds, getDeletedQuizIds } from "@/lib/catalogSync";
+import { resolveImageUrlByTag, fetchImageLibraryFromFirestore } from "@/lib/imageLibrary";
+import { getCardAccent } from "@/lib/cardAccents";
+import {
+  WhatsappCommunityCard,
+  getStoredWhatsappCards,
+  subscribeWhatsappCards,
+} from "@/lib/whatsappCards";
 import confetti from "canvas-confetti";
 
 export default function HomePage() {
@@ -192,8 +201,18 @@ export default function HomePage() {
     return [];
   });
 
+  // Dynamic Daily Darshan & WhatsApp Community Cards State
+  const [whatsappCardsList, setWhatsappCardsList] = React.useState<WhatsappCommunityCard[]>(() =>
+    getStoredWhatsappCards()
+  );
+
   // Real-Time Listeners & Instant Synchronization (Changes reflect without refresh)
   React.useEffect(() => {
+    fetchImageLibraryFromFirestore().catch(() => {});
+    const unsubWhatsapp = subscribeWhatsappCards((list) => {
+      setWhatsappCardsList(list);
+    });
+
     let unsubCourses: (() => void) | null = null;
     let unsubQuizzes: (() => void) | null = null;
     let unsubClasses: (() => void) | null = null;
@@ -262,6 +281,10 @@ export default function HomePage() {
             });
           });
           setUpcomingClassesList(list);
+          localStorage.setItem("sr_ongoing_classes", JSON.stringify(list));
+        } else {
+          setUpcomingClassesList([]);
+          localStorage.setItem("sr_ongoing_classes", JSON.stringify([]));
         }
       }, (err) => console.warn("Firestore classes snapshot notice:", err));
     } catch (e) {
@@ -286,14 +309,21 @@ export default function HomePage() {
         }
 
         const cachedCl = localStorage.getItem("sr_ongoing_classes");
-        if (cachedCl) {
+        if (cachedCl !== null) {
           const parsed = JSON.parse(cachedCl);
-          if (Array.isArray(parsed) && parsed.length > 0) setUpcomingClassesList(parsed);
+          if (Array.isArray(parsed)) setUpcomingClassesList(parsed);
+        }
+
+        const cachedWa = localStorage.getItem("sr_whatsapp_cards");
+        if (cachedWa !== null) {
+          const parsed = JSON.parse(cachedWa);
+          if (Array.isArray(parsed)) setWhatsappCardsList(parsed);
         }
       } catch (e) {}
     });
 
     return () => {
+      unsubWhatsapp();
       if (unsubCourses) unsubCourses();
       if (unsubQuizzes) unsubQuizzes();
       if (unsubClasses) unsubClasses();
@@ -525,144 +555,272 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 3. UPCOMING FREE & FEATURED CLASSES */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-700 mb-1">
-              <span>{t.upcomingClasses.kicker}</span>
-            </div>
-            <h2 className="text-2xl sm:text-4xl font-extrabold text-gray-900">
-              {t.upcomingClasses.title}
-            </h2>
-            <p className="text-sm sm:text-base text-gray-600 mt-1 max-w-2xl">
-              {t.upcomingClasses.subtitle}
-            </p>
-          </div>
-          <Link
-            href="/live-classes"
-            className="inline-flex items-center gap-2 text-sm font-bold text-amber-700 hover:text-amber-800 shrink-0"
-          >
-            <span>{t.upcomingClasses.viewAllBtn}</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-
-        {upcomingClassesList.length === 0 ? (
-          <div className="bg-white rounded-3xl p-10 border border-amber-200/70 text-center max-w-xl mx-auto shadow-sm space-y-4">
-            <Calendar className="w-12 h-12 text-amber-600 mx-auto opacity-70" />
-            <h3 className="text-xl font-bold text-gray-900">
-              {language === "hi" ? "कोई लाइव कक्षा उपलब्ध नहीं है" : "No Classes Scheduled"}
-            </h3>
-            <p className="text-sm text-gray-600">
-              {language === "hi"
-                ? "वर्तमान में कोई नई कक्षाएं सक्रिय नहीं हैं। आगामी कार्यक्रम शीघ्र जोड़े जाएंगे।"
-                : "No live classes are currently scheduled. Upcoming temple workshops will be announced soon."}
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {upcomingClassesList.map((item) => (
-              <div
-                key={item.id}
-                className="bg-white rounded-2xl p-6 border border-amber-100 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
-              >
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={`text-xs font-bold px-3 py-1 rounded-full ${
-                        item.isPaid
-                          ? "bg-purple-100 text-purple-800 border border-purple-200"
-                          : "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                      }`}
-                    >
-                      {item.tag} {item.price && `• ${item.price}`}
-                    </span>
-                    <span className="text-xs text-gray-500 font-medium">
-                      {item.seats}
-                    </span>
-                  </div>
-
-                  <div>
-                    <h3 className="text-lg font-bold text-gray-900 leading-snug">
-                      {typeof item.title === "object" ? (item.title.en || item.title.hi) : item.title}
-                    </h3>
-                    {typeof item.title === "object" && item.title.hi && item.title.hi.trim() !== (item.title.en || "").trim() && (
-                      <p className="text-xs font-bold text-amber-800 mt-0.5">{item.title.hi}</p>
-                    )}
-                  </div>
-
-                  <div className="space-y-1.5 text-xs text-gray-600 pt-2 border-t border-gray-100">
-                    <div className="flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-amber-600 shrink-0" />
-                      <span>{item.date}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-amber-600 shrink-0" />
-                      <span>{item.time}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <MapPin className="w-4 h-4 text-amber-600 shrink-0" />
-                      <span>
-                        {item.venue ? `${item.venue}${item.roomNumber ? ` (${item.roomNumber})` : ""} • ` : ""}
-                        {item.mode?.trim().toLowerCase() === "both" ? "Online and Offline" : item.mode}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-6">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedClass({
-                      id: item.id,
-                      title: item.title,
-                      description: item.description,
-                      image: item.image,
-                      isPaid: item.isPaid,
-                      price: item.price,
-                      date: item.date,
-                      time: item.time,
-                      mode: item.mode,
-                      venue: item.venue,
-                      roomNumber: item.roomNumber,
-                      whatsappGroupUrl: item.whatsappGroupUrl,
-                      instructor: item.instructor,
-                    })}
-                    className={`w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all transform active:scale-95 cursor-pointer ${
-                      !item.isPaid
-                        ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-600/20"
-                        : "bg-slate-900 hover:bg-black text-white"
-                    }`}
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>{t.upcomingClasses.registerBtn}</span>
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* 4. FEATURED SELF-PACED LMS COURSES */}
-      <section className="bg-amber-50/50 py-16 border-y border-amber-100/70">
+      {/* 2. DAILY DARSHAN & WHATSAPP COMMUNITY CARDS SECTION (DISTINCT GREEN WHATSAPP ZONE) */}
+      <section className="py-12 sm:py-14 bg-gradient-to-b from-emerald-50/85 via-teal-50/40 to-white border-y-2 border-emerald-200/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-700 mb-1">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-black uppercase tracking-wider mb-2 shadow-xs">
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>{language === "hi" ? "दैनिक दर्शन एवं व्हाट्सएप समूह" : "Daily Darshan & WhatsApp Groups"}</span>
+              </span>
+              <h2 className="text-2xl sm:text-4xl font-black text-emerald-950">
+                {language === "hi" ? "व्हाट्सएप पर प्रतिदिन दिव्य दर्शन प्राप्त करें" : "Join Daily Deity Darshan on WhatsApp"}
+              </h2>
+              <p className="text-sm sm:text-base text-emerald-900/80 mt-1 max-w-2xl">
+                {language === "hi"
+                  ? "अपने मोबाइल पर प्रतिदिन प्रातः एवं सायं मंदिर दर्शन, कीर्तन एवं आध्यात्मिक संदेश सीधे पाने के लिए जुड़ें।"
+                  : "Click Join below to connect directly with our WhatsApp group or channel for daily deity darshan and temple updates."}
+              </p>
+            </div>
+          </div>
+
+          {whatsappCardsList.filter((w) => w.active !== false).length === 0 ? (
+            <div className="bg-white rounded-3xl p-8 border-2 border-dashed border-emerald-300 text-center max-w-xl mx-auto shadow-xs space-y-2">
+              <MessageCircle className="w-10 h-10 text-emerald-600 mx-auto opacity-75" />
+              <h3 className="text-lg font-bold text-gray-900">
+                {language === "hi" ? "व्हाट्सएप दर्शन कार्ड शीघ्र जुड़ेंगे" : "Daily Darshan WhatsApp Cards Coming Soon"}
+              </h3>
+              <p className="text-xs text-gray-600">
+                {language === "hi"
+                  ? "एडमिन डैशबोर्ड से जोड़े गए सभी दैनिक दर्शन व्हाट्सएप ग्रुप यहाँ दिखाई देंगे।"
+                  : "Any Daily Darshan or WhatsApp group cards added in the Admin Dashboard will appear here automatically."}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 sm:gap-8">
+              {whatsappCardsList
+                .filter((w) => w.active !== false)
+                .map((card, idx) => {
+                  const accent = getCardAccent(idx + 1);
+                  const imgUrl =
+                    resolveImageUrlByTag(card.image) ||
+                    card.image ||
+                    "/images/deities/rv2.jpg";
+                  return (
+                    <div
+                      key={card.id}
+                      className={`bg-white rounded-2xl ${accent.cardBorder} ${accent.cardAura} transition-all duration-300 flex flex-col justify-between overflow-hidden group`}
+                    >
+                      <div>
+                        <div className={`p-1.5 ${accent.thumbFrame}`}>
+                          <div className="relative w-full aspect-video rounded-xl bg-slate-900 overflow-hidden ring-1 ring-white/50">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={imgUrl}
+                              alt={card.title}
+                              className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none" />
+                            <span className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-full bg-emerald-600/95 text-white text-[10px] font-black uppercase tracking-wider shadow-sm">
+                              {card.badgeText || "Daily Darshan • WhatsApp"}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="p-4 sm:p-5 space-y-2">
+                          <h3 className={`text-base sm:text-lg font-black leading-snug transition-colors ${accent.titleColor}`}>
+                            {card.title}
+                          </h3>
+                          <p className="text-xs sm:text-sm text-slate-600 line-clamp-3 leading-relaxed">
+                            {card.description}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-0">
+                        <a
+                          href={card.whatsappUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full py-2.5 px-4 rounded-xl text-sm font-black text-white bg-gradient-to-r from-emerald-600 via-green-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 cursor-pointer transition-all"
+                        >
+                          <MessageCircle className="w-4 h-4 shrink-0" />
+                          <span>{card.buttonText || "Join"}</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 3. COURSES & LIVE CLASSES SECTION (DISTINCT SKY / EMERALD ZONE) */}
+      <section className="py-12 sm:py-14 bg-gradient-to-b from-sky-50/75 via-white to-slate-50 border-b border-sky-200/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
+            <div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-600 text-white text-[11px] font-black uppercase tracking-wider mb-2 shadow-xs">
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>{t.upcomingClasses.kicker}</span>
+              </span>
+              <h2 className="text-2xl sm:text-4xl font-black text-slate-900">
+                {t.upcomingClasses.title}
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 mt-1 max-w-2xl">
+                {t.upcomingClasses.subtitle}
+              </p>
+            </div>
+            <Link
+              href="/live-classes"
+              className="inline-flex items-center gap-2 text-sm font-black text-sky-700 hover:text-sky-900 shrink-0"
+            >
+              <span>{t.upcomingClasses.viewAllBtn}</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+
+          {upcomingClassesList.length === 0 ? (
+            <div className="bg-white rounded-3xl p-10 border border-sky-200/70 text-center max-w-xl mx-auto shadow-sm space-y-4">
+              <Calendar className="w-12 h-12 text-sky-600 mx-auto opacity-70" />
+              <h3 className="text-xl font-bold text-gray-900">
+                {language === "hi" ? "कोई लाइव कक्षा उपलब्ध नहीं है" : "No Classes Scheduled"}
+              </h3>
+              <p className="text-sm text-gray-600">
+                {language === "hi"
+                  ? "वर्तमान में कोई नई कक्षाएं सक्रिय नहीं हैं। आगामी कार्यक्रम शीघ्र जोड़े जाएंगे।"
+                  : "No live classes are currently scheduled. Upcoming temple workshops will be announced soon."}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 sm:gap-8">
+              {upcomingClassesList.map((item, idx) => {
+                const accent = getCardAccent(idx);
+                const thumbUrl =
+                  resolveImageUrlByTag(item.image) ||
+                  item.image ||
+                  "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png";
+                return (
+                  <div
+                    key={item.id}
+                    className={`bg-white rounded-2xl ${accent.cardBorder} ${accent.cardAura} transition-all duration-300 flex flex-col justify-between overflow-hidden group`}
+                  >
+                    <div>
+                      <div className={`p-1.5 ${accent.thumbFrame}`}>
+                        <div className="relative w-full aspect-video rounded-xl bg-slate-900 overflow-hidden ring-1 ring-white/50">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={thumbUrl}
+                            alt={typeof item.title === "object" ? (item.title.en || item.title.hi) : item.title}
+                            className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
+                        </div>
+                      </div>
+
+                      <div className="p-4 sm:p-5 space-y-2.5">
+                        <div>
+                          <h3 className={`text-base sm:text-lg font-black leading-snug transition-colors ${accent.titleColor}`}>
+                            {typeof item.title === "object" ? (item.title.en || item.title.hi) : item.title}
+                          </h3>
+                          {typeof item.title === "object" && item.title.hi && item.title.hi.trim() !== (item.title.en || "").trim() && (
+                            <p className="text-xs font-bold text-amber-800 mt-0.5">{item.title.hi}</p>
+                          )}
+                        </div>
+
+                        {item.description && (item.description.en || item.description.hi) && (
+                          <p className="text-xs text-slate-600 line-clamp-2 leading-snug">
+                            {item.description[language] || item.description.en || item.description.hi}
+                          </p>
+                        )}
+
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <p className="text-xs font-bold text-slate-800 truncate">
+                            By {item.instructor || "Vedic Faculty"}
+                          </p>
+                          <span
+                            className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider shrink-0 ${
+                              item.isPaid ? "bg-amber-500 text-white" : "bg-emerald-600 text-white"
+                            }`}
+                          >
+                            {item.isPaid ? (item.price || "PAID") : "FREE"}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] pt-1 border-t border-slate-100">
+                          <span className="text-slate-600 font-semibold flex items-center gap-1">
+                            <Clock className="w-3 h-3 text-amber-600 shrink-0" />
+                            <span>{item.time}</span>
+                          </span>
+                          <span className="text-sky-700 font-bold">Start date - {item.date}</span>
+                        </div>
+
+                        {item.isCertificate !== false && (
+                          <div className="flex items-center gap-1.5 text-[11px] text-amber-600 font-semibold">
+                            <Award className="w-3.5 h-3.5 text-amber-500" />
+                            <span>Certificate Course</span>
+                          </div>
+                        )}
+
+                        <div className="p-2 bg-slate-50 rounded-xl border border-slate-200/70 text-[11px] text-slate-700 space-y-0.5">
+                          <div className="flex items-center gap-1.5 font-bold text-emerald-800">
+                            <MapPin className="w-3 h-3 text-emerald-600 shrink-0" />
+                            <span>{item.venue || "Main Temple Hall"}</span>
+                          </div>
+                          <div className="flex items-center justify-between text-slate-500 pl-4">
+                            <span>Room: <strong>{item.roomNumber || "TBD"}</strong></span>
+                            <span>Mode: <strong>{item.mode?.trim().toLowerCase() === "both" ? "Online and Offline" : item.mode}</strong></span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-0">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedClass({
+                          id: item.id,
+                          title: item.title,
+                          description: item.description,
+                          image: item.image,
+                          isPaid: item.isPaid,
+                          price: item.price,
+                          date: item.date,
+                          time: item.time,
+                          mode: item.mode,
+                          venue: item.venue,
+                          roomNumber: item.roomNumber,
+                          whatsappGroupUrl: item.whatsappGroupUrl,
+                          isCertificate: item.isCertificate,
+                          instructor: item.instructor,
+                        })}
+                        className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-amber-500 hover:to-orange-600 shadow-md shadow-emerald-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-amber-200" />
+                        <span>Enroll Now</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 4. SELF-PACED E-LEARNING LMS COURSES SECTION (DISTINCT WARM AMBER ZONE) */}
+      <section className="py-12 sm:py-14 bg-gradient-to-b from-amber-50/90 via-orange-50/40 to-amber-50/30 border-b-2 border-amber-200/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
+            <div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-600 text-white text-[11px] font-black uppercase tracking-wider mb-2 shadow-xs">
+                <GraduationCap className="w-3.5 h-3.5" />
                 <span>{t.featuredCourses.kicker}</span>
-              </div>
-              <h2 className="text-2xl sm:text-4xl font-extrabold text-gray-900">
+              </span>
+              <h2 className="text-2xl sm:text-4xl font-black text-amber-950">
                 {t.featuredCourses.title}
               </h2>
-              <p className="text-sm sm:text-base text-gray-600 mt-1 max-w-2xl">
+              <p className="text-sm sm:text-base text-amber-900/80 mt-1 max-w-2xl">
                 {t.featuredCourses.subtitle}
               </p>
             </div>
             <Link
               href="/courses"
-              className="inline-flex items-center gap-2 text-sm font-bold text-amber-700 hover:text-amber-800 shrink-0"
+              className="inline-flex items-center gap-2 text-sm font-black text-amber-700 hover:text-amber-900 shrink-0"
             >
               <span>{t.featuredCourses.viewAllCoursesBtn}</span>
               <ArrowRight className="w-4 h-4" />
@@ -673,66 +831,93 @@ export default function HomePage() {
             <div className="bg-white rounded-3xl p-10 border border-amber-200/70 text-center max-w-xl mx-auto shadow-sm space-y-4">
               <BookOpen className="w-12 h-12 text-amber-600 mx-auto opacity-70" />
               <h3 className="text-xl font-bold text-gray-900">
-                {language === "hi" ? "कोई पाठ्यक्रम उपलब्ध नहीं है" : "No Courses Available"}
+                {language === "hi" ? "कोई पाठ्यक्रम उपलब्ध नहीं है" : "No E-Learning LMS Courses Available"}
               </h3>
               <p className="text-sm text-gray-600">
                 {language === "hi"
                   ? "वर्तमान में कोई ई-लर्निंग पाठ्यक्रम सक्रिय नहीं है। नए पाठ्यक्रम शीघ्र जोड़े जाएंगे।"
-                  : "No e-learning courses are currently active. Please check back soon or explore our live ongoing classes."}
+                  : "No e-learning LMS courses are currently active. New courses will appear here automatically."}
               </p>
-              <div className="pt-2">
-                <Link
-                  href="/live-classes"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition-all shadow-md shadow-emerald-600/20"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  <span>{language === "hi" ? "लाइव कक्षाएं देखें" : "Explore Live Classes"}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {lmsCourses.slice(0, 6).map((c) => {
-                const titleStr = typeof c.title === "object" ? (c.title[language] || c.title.en || c.title.hi) : c.title;
-                const descStr = typeof c.desc === "object" ? (c.desc[language] || c.desc.en || c.desc.hi) : c.desc;
-                const badgeStr = c.price && !c.isPaid ? (language === "hi" ? "निःशुल्क" : "Free Access") : (c.price || (language === "hi" ? "सर्टिफाइड" : "Certified"));
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 sm:gap-8">
+              {lmsCourses.map((c, idx) => {
+                const accent = getCardAccent(idx + 2);
+                const titleStr = typeof c.title === "object" ? (c.title.en || c.title.hi) : c.title;
+                const descStr = typeof c.desc === "object" ? (c.desc.en || c.desc.hi) : c.desc;
+                const thumbUrl =
+                  resolveImageUrlByTag(c.thumbnail || c.image) ||
+                  c.thumbnail ||
+                  c.image ||
+                  "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png";
                 return (
                   <div
                     key={c.id}
-                    className="bg-white rounded-2xl overflow-hidden border border-amber-100 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+                    className={`bg-white rounded-2xl overflow-hidden ${accent.cardBorder} ${accent.cardAura} transition-all duration-300 flex flex-col justify-between group`}
                   >
-                    <div className="p-6 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900">
-                          {badgeStr}
-                        </span>
-                        <span className="text-xs text-gray-500 font-medium">{c.level || "Beginner"}</span>
+                    <div>
+                      <div className={`p-1.5 ${accent.thumbFrame}`}>
+                        <div className="relative w-full aspect-video rounded-xl bg-slate-900 overflow-hidden ring-1 ring-white/50">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={thumbUrl}
+                            alt={titleStr}
+                            className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/15 pointer-events-none" />
+                          <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/65 text-[10px] font-bold text-amber-300 border border-amber-400/30 uppercase tracking-wider">
+                            {c.courseLanguage || "English"} • LMS
+                          </div>
+                          <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/65 text-[10px] font-bold text-white">
+                            {c.duration || "4 Hours"}
+                          </div>
+                        </div>
                       </div>
-                      <h3 className="text-lg font-bold text-gray-900 leading-snug">
-                        {titleStr}
-                      </h3>
-                      <p className="text-xs text-gray-600 line-clamp-2 leading-relaxed">
-                        {descStr}
-                      </p>
-                      <div className="flex items-center gap-4 text-xs text-gray-500 pt-3 border-t border-gray-100">
-                        <span className="flex items-center gap-1">
-                          <PlayCircle className="w-3.5 h-3.5 text-amber-600" />
-                          {c.lessons || (c.modules ? `${c.modules.length} Lessons` : "6 Lessons")}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-amber-600" />
-                          {c.duration || "4 Hours"}
-                        </span>
+
+                      <div className="p-4 sm:p-5 space-y-2.5">
+                        <h3 className={`text-base sm:text-lg font-black leading-snug line-clamp-2 transition-colors ${accent.titleColor}`}>
+                          {titleStr}
+                        </h3>
+                        <p className="text-xs text-slate-600 line-clamp-2 leading-snug">
+                          {descStr}
+                        </p>
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <p className="text-xs font-bold text-slate-800 truncate">
+                            By {c.instructor || "ISKCON NVCC Scholars"}
+                          </p>
+                          <span
+                            className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider shrink-0 ${
+                              c.isPaid ? "bg-amber-500 text-white" : "bg-emerald-600 text-white"
+                            }`}
+                          >
+                            {c.isPaid ? (c.price || "PAID") : "FREE"}
+                          </span>
+                        </div>
+                        {c.isCertificate !== false && (
+                          <div className="flex items-center gap-1.5 text-[11px] text-amber-600 font-semibold">
+                            <Award className="w-3.5 h-3.5 text-amber-500" />
+                            <span>Certificate Course</span>
+                          </div>
+                        )}
+                        <div className="p-2 bg-slate-50 rounded-xl border border-slate-200/70 text-[11px] text-slate-700 flex items-center justify-between">
+                          <span className="flex items-center gap-1 font-bold text-emerald-800">
+                            <PlayCircle className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>{c.lessons || (c.modules ? `${c.modules.length} Lessons` : "6 Lessons")}</span>
+                          </span>
+                          <span className="text-slate-500">
+                            Level: <strong>{c.level || "Beginner"}</strong>
+                          </span>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="p-6 pt-0">
+                    <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-0">
                       <Link
-                        href={`/courses`}
-                        className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold border border-amber-300 text-amber-800 hover:bg-amber-50 flex items-center justify-center gap-1.5 transition-colors"
+                        href={`/courses/register?courseId=${c.id}`}
+                        className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-amber-600 via-orange-500 to-amber-600 hover:from-emerald-600 hover:to-teal-600 shadow-md shadow-amber-600/25 flex items-center justify-center gap-2 transition-all"
                       >
-                        <span>{t.featuredCourses.startCourseBtn}</span>
+                        <Sparkles className="w-3.5 h-3.5 text-amber-100" />
+                        <span>Enroll Now</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </Link>
                     </div>
@@ -744,83 +929,107 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 5. PUBLIC INTERACTIVE QUIZ SECTION */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 rounded-3xl p-8 sm:p-12 text-white shadow-xl relative overflow-hidden">
-          <div className="max-w-2xl relative z-10 space-y-4">
-            <span className="inline-block px-3 py-1 rounded-full bg-white/20 text-xs font-bold tracking-wider uppercase text-amber-100">
-              {t.quizSection.kicker}
-            </span>
-            <h2 className="text-2xl sm:text-4xl font-black leading-tight">
-              {t.quizSection.title}
-            </h2>
-            <p className="text-sm sm:text-base text-amber-100/90 leading-relaxed">
-              {t.quizSection.subtitle}
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs sm:text-sm text-amber-100">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-amber-200 shrink-0" />
-                <span>{t.quizSection.freeNoLogin}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Award className="w-4 h-4 text-amber-200 shrink-0" />
-                <span>{t.quizSection.instantCert}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-200 shrink-0" />
-                <span>{t.quizSection.funLearning}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-amber-200 shrink-0" />
-                <span>{language === "hi" ? "द्विभाषी प्रश्न एवं व्याख्या" : "Bilingual Dual Q&A Display"}</span>
+      {/* 5. INTERACTIVE VEDIC QUIZZES SECTION (DISTINCT ROYAL PURPLE/INDIGO ZONE) */}
+      <section className="py-12 sm:py-16 bg-gradient-to-br from-indigo-950 via-purple-950 to-stone-950 text-white border-b-2 border-amber-400/50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="space-y-3 max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-xs font-black tracking-wider uppercase text-amber-200">
+                <Award className="w-3.5 h-3.5 text-amber-300" />
+                <span>{t.quizSection.kicker}</span>
+              </span>
+              <h2 className="text-2xl sm:text-4xl font-black leading-tight text-white">
+                {t.quizSection.title}
+              </h2>
+              <p className="text-sm sm:text-base text-indigo-100/90 leading-relaxed">
+                {t.quizSection.subtitle}
+              </p>
+              <div className="flex flex-wrap gap-3 pt-1 text-xs font-bold text-emerald-200">
+                <span className="flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> {t.quizSection.freeNoLogin}</span>
+                <span className="flex items-center gap-1"><Award className="w-3.5 h-3.5 text-amber-300" /> {t.quizSection.instantCert}</span>
+                <span className="flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5 text-sky-300" /> {language === "hi" ? "द्विभाषी प्रश्न एवं व्याख्या" : "Bilingual Q&A"}</span>
               </div>
             </div>
 
-            <div className="pt-4 flex flex-wrap gap-4">
-              <Link
-                href="/quiz"
-                className="px-6 py-3.5 rounded-full text-sm font-bold bg-white text-amber-800 hover:bg-amber-50 shadow-md transition-all flex items-center gap-2"
-              >
-                <HelpCircle className="w-4 h-4 text-amber-600" />
-                <span>{t.quizSection.tryQuizBtn}</span>
-              </Link>
-            </div>
+            <Link
+              href="/quiz"
+              className="px-6 py-3 rounded-full text-sm font-black bg-white text-indigo-950 hover:bg-amber-100 shadow-lg transition-all inline-flex items-center gap-2 self-start lg:self-auto shrink-0"
+            >
+              <HelpCircle className="w-4 h-4 text-amber-600" />
+              <span>{t.quizSection.tryQuizBtn}</span>
+            </Link>
+          </div>
 
-            {quizzesList.length > 0 && (
-              <div className="pt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {quizzesList.slice(0, 3).map((q: any) => {
-                  const titleStr = typeof q.title === "object" ? (q.title[language] || q.title.en || q.title.hi) : q.title;
-                  const qCount = q.questions ? q.questions.length : (q.questionCount || 10);
-                  return (
-                    <div
-                      key={q.id}
-                      className="bg-white/10 backdrop-blur-md rounded-2xl p-5 border border-white/20 text-white flex flex-col justify-between"
-                    >
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 text-amber-100">
-                          {q.category || "Vedic Quiz"}
-                        </span>
-                        <h4 className="font-bold text-base mt-2 line-clamp-1">
-                          {titleStr}
-                        </h4>
-                        <p className="text-xs text-amber-100/80 mt-1">
-                          {qCount} {language === "hi" ? "प्रश्न" : "Questions"} • {q.marks || 100} {language === "hi" ? "अंक" : "Marks"}
-                        </p>
+          {quizzesList.length === 0 ? (
+            <div className="bg-white/10 backdrop-blur-md rounded-3xl p-8 border border-white/20 text-center max-w-xl mx-auto space-y-2">
+              <Award className="w-10 h-10 text-amber-300 mx-auto opacity-80" />
+              <p className="text-sm font-bold text-amber-100">
+                {language === "hi" ? "नए वैदिक क्विज़ शीघ्र जोड़े जाएंगे।" : "Uploaded quizzes will appear here automatically."}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 sm:gap-8">
+              {quizzesList.map((q: any, idx: number) => {
+                const accent = getCardAccent(idx);
+                const titleStr = typeof q.title === "object" ? (q.title[language] || q.title.en || q.title.hi) : (q.title || "Vedic Quiz");
+                const descStr = q.description
+                  ? (typeof q.description === "object" ? (q.description[language] || q.description.en || q.description.hi) : q.description)
+                  : "Test your spiritual knowledge, enjoy pleasant chimes, and earn an instant verifiable certificate.";
+                const qCount = q.questionCount || q.questions?.length || 10;
+                const imgUrl = resolveImageUrlByTag(q.image || q.imageUrl || "krishna");
+                return (
+                  <div
+                    key={q.id}
+                    className={`bg-white text-slate-900 rounded-2xl overflow-hidden ${accent.cardBorder} ${accent.cardAura} transition-all duration-300 flex flex-col justify-between group`}
+                  >
+                    <div>
+                      <div className={`p-1.5 ${accent.thumbFrame}`}>
+                        <div className="relative w-full aspect-video rounded-xl bg-slate-900 overflow-hidden ring-1 ring-white/50">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={imgUrl}
+                            alt={titleStr}
+                            className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none" />
+                          <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/65 text-[10px] font-bold text-amber-200 border border-amber-400/30">
+                            {q.category || "Vedic Quiz"}
+                          </span>
+                        </div>
                       </div>
+
+                      <div className="p-4 sm:p-5 space-y-2">
+                        <h3 className={`text-base sm:text-lg font-black leading-snug line-clamp-2 transition-colors ${accent.titleColor}`}>
+                          {titleStr}
+                        </h3>
+                        <p className="text-xs text-slate-600 line-clamp-2 leading-snug">
+                          {descStr}
+                        </p>
+                        <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100 text-slate-600 font-semibold">
+                          <span>{qCount} Questions</span>
+                          <span className="text-sky-700 font-bold">{q.timerSeconds || 10}s per Question</span>
+                        </div>
+                        <div className="p-2 bg-slate-50 rounded-xl border border-slate-200/70 text-[11px] text-slate-700 flex items-center justify-between">
+                          <span className="font-bold text-emerald-800">Total Marks: {q.totalMarks || qCount * 10}</span>
+                          <span className="text-amber-700 font-bold">Instant Certificate</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-0">
                       <Link
                         href={`/quiz/play?id=${q.id}`}
-                        className="mt-4 w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-white text-amber-900 hover:bg-amber-50 flex items-center justify-center gap-1.5 transition-all shadow-sm"
+                        className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:from-emerald-600 hover:to-teal-600 shadow-md shadow-indigo-600/25 flex items-center justify-center gap-2 transition-all"
                       >
-                        <span>{language === "hi" ? "क्विज़ खेलें" : "Play Quiz"}</span>
+                        <span>{language === "hi" ? "क्विज़ खेलें" : "Start Quiz Play"}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </Link>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 

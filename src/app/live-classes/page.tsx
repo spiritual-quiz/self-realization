@@ -181,19 +181,19 @@ export default function LiveClassesPage() {
         </div>
       </div>
 
-      {/* Courses Cards Grid (Compact & Distinct Colored Borders) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {/* Courses Cards Grid (Vertical Cards + Aspect-Video Thumbnails + Colored Aura Glows) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 sm:gap-8">
         {filteredClasses.map((item, idx) => {
           const accent = getCardAccent(idx);
           return (
           <div
             key={item.id}
-            className={`bg-white rounded-2xl ${accent.cardBorder} ${accent.shadow} transition-all duration-300 flex flex-col justify-between overflow-hidden group`}
+            className={`bg-white rounded-2xl ${accent.cardBorder} ${accent.cardAura} transition-all duration-300 flex flex-col justify-between overflow-hidden group`}
           >
             <div>
-              {/* 1. Compact Header Image Banner with Distinct Colored Highlight Frame */}
+              {/* 1. Auto-Adjusted 16:9 Thumbnail Banner with Distinct Aura Frame */}
               <div className={`p-1.5 ${accent.thumbFrame}`}>
-                <div className="relative w-full h-32 sm:h-36 rounded-xl bg-gradient-to-br from-slate-950 via-teal-950 to-stone-900 overflow-hidden ring-1 ring-white/50">
+                <div className="relative w-full aspect-video rounded-xl bg-gradient-to-br from-slate-950 via-teal-950 to-stone-900 overflow-hidden ring-1 ring-white/50">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={
@@ -202,9 +202,9 @@ export default function LiveClassesPage() {
                       "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png"
                     }
                     alt={item.title.en || item.title.hi}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
+                    className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent pointer-events-none" />
                 </div>
               </div>
 

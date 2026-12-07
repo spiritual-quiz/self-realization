@@ -137,7 +137,7 @@ export default function QuizOverviewPage() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 sm:gap-8">
             {customQuizzes.map((q: any, idx: number) => {
               const titleStr = typeof q.title === "object" ? (q.title[language] || q.title.en || q.title.hi) : q.title;
               const descStr = q.description ? (typeof q.description === "object" ? (q.description[language] || q.description.en) : q.description) : "Test your spiritual intellect, earn marks, and receive an official verifiable devotional certificate.";
@@ -148,19 +148,19 @@ export default function QuizOverviewPage() {
               return (
                 <div
                   key={q.id}
-                  className={`bg-white rounded-2xl ${accent.cardBorder} ${accent.shadow} transition-all duration-300 flex flex-col justify-between overflow-hidden group`}
+                  className={`bg-white rounded-2xl ${accent.cardBorder} ${accent.cardAura} transition-all duration-300 flex flex-col justify-between overflow-hidden group`}
                 >
                   <div>
-                    {/* 1. Compact Header Image Banner with Distinct Colored Highlight Frame */}
+                    {/* 1. Auto-Adjusted 16:9 Thumbnail Banner with Distinct Aura Frame */}
                     <div className={`p-1.5 ${accent.thumbFrame}`}>
-                      <div className="relative w-full h-32 sm:h-36 rounded-xl bg-gradient-to-br from-amber-950 via-stone-900 to-indigo-950 overflow-hidden ring-1 ring-white/50">
+                      <div className="relative w-full aspect-video rounded-xl bg-gradient-to-br from-amber-950 via-stone-900 to-indigo-950 overflow-hidden ring-1 ring-white/50">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={imgUrl}
                           alt={titleStr}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
+                          className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none" />
                         <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-xs text-[10px] font-bold text-amber-200 border border-amber-400/30">
                           {q.category || "Vedic Quiz"}
                         </span>

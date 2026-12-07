@@ -62,7 +62,7 @@ export async function markQuizDeleted(quizId: string) {
 }
 
 export function broadcastCatalogChange(
-  type: "courses" | "quizzes" | "classes",
+  type: "courses" | "quizzes" | "classes" | "whatsapp",
   action: "save" | "delete" = "save",
   id?: string
 ) {
@@ -102,7 +102,8 @@ export function subscribeToCatalogSync(callback: (detail?: any) => void): () => 
       e.key === "sr_custom_quizzes" ||
       e.key === "sr_deleted_courses" ||
       e.key === "sr_deleted_quizzes" ||
-      e.key === "sr_ongoing_classes"
+      e.key === "sr_ongoing_classes" ||
+      e.key === "sr_whatsapp_cards"
     ) {
       callback({ key: e.key });
     }

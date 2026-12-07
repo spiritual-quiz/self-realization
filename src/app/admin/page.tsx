@@ -46,8 +46,16 @@ import {
   CalendarDays,
   ShieldCheck,
   CheckSquare,
-  Square
+  Square,
+  MessageCircle
 } from "lucide-react";
+import {
+  WhatsappCommunityCard,
+  getStoredWhatsappCards,
+  fetchWhatsappCardsFromFirestore,
+  saveWhatsappCard,
+  deleteWhatsappCard,
+} from "@/lib/whatsappCards";
 import {
   fetchAllLMSEnrollments,
   updateLMSEnrollmentStatus,
@@ -111,12 +119,12 @@ export default function AdminDashboardPage() {
   
   // Left Sidebar Tabs strictly matching user requests (Persisted across page refreshes)
   const [activeTab, setActiveTab] = useState<
-    "overview" | "courses" | "lms-approvals" | "ongoing-courses" | "quizzes" | "media-library" | "classes" | "inquiries" | "quiz-attendees"
+    "overview" | "courses" | "lms-approvals" | "ongoing-courses" | "quizzes" | "media-library" | "whatsapp-cards" | "classes" | "inquiries" | "quiz-attendees"
   >(() => {
     if (typeof window !== "undefined") {
       const urlParams = new URLSearchParams(window.location.search);
       const tabFromUrl = urlParams.get("tab");
-      const validTabs = ["overview", "courses", "lms-approvals", "ongoing-courses", "quizzes", "media-library", "classes", "inquiries", "quiz-attendees"];
+      const validTabs = ["overview", "courses", "lms-approvals", "ongoing-courses", "quizzes", "media-library", "whatsapp-cards", "classes", "inquiries", "quiz-attendees"];
       if (tabFromUrl && validTabs.includes(tabFromUrl)) return tabFromUrl as any;
       const savedTab = localStorage.getItem("sr_admin_active_tab");
       if (savedTab && validTabs.includes(savedTab)) return savedTab as any;
@@ -126,7 +134,7 @@ export default function AdminDashboardPage() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   // Tab Selection Handler (Saves active tab to localStorage, syncs URL, and scrolls to top of page)
-  const handleSelectTab = (tab: "overview" | "courses" | "lms-approvals" | "ongoing-courses" | "quizzes" | "media-library" | "classes" | "inquiries" | "quiz-attendees") => {
+  const handleSelectTab = (tab: "overview" | "courses" | "lms-approvals" | "ongoing-courses" | "quizzes" | "media-library" | "whatsapp-cards" | "classes" | "inquiries" | "quiz-attendees") => {
     setActiveTab(tab);
     setMobileSidebarOpen(false);
     if (typeof window !== "undefined") {
@@ -422,6 +430,17 @@ export default function AdminDashboardPage() {
   // Normal / Ongoing Course Modal State (Requirement 4)
   const [showOngoingModal, setShowOngoingModal] = useState(false);
   const [editingOngoingId, setEditingOngoingId] = useState<string | null>(null);
+  const [whatsappCardsList, setWhatsappCardsList] = useState<WhatsappCommunityCard[]>(() =>
+    getStoredWhatsappCards()
+  );
+  const [editingWhatsappId, setEditingWhatsappId] = useState<string | null>(null);
+  const [waTitle, setWaTitle] = useState("");
+  const [waDescription, setWaDescription] = useState("");
+  const [waImage, setWaImage] = useState("/images/deities/rv2.jpg");
+  const [waUrl, setWaUrl] = useState("");
+  const [waButtonText, setWaButtonText] = useState("Join");
+  const [waBadgeText, setWaBadgeText] = useState("Daily Darshan • WhatsApp");
+  const [waSaving, setWaSaving] = useState(false);
   const [ongoingTitleEn, setOngoingTitleEn] = useState("");
   const [ongoingTitleHi, setOngoingTitleHi] = useState("");
   const [ongoingSubtitleEn, setOngoingSubtitleEn] = useState("");
@@ -779,6 +798,11 @@ export default function AdminDashboardPage() {
       // 6. Fetch Central Devotional Image Library & Audio Library from Firestore database
       const library = await fetchImageLibraryFromFirestore();
       setImageAssets(library);
+
+      try {
+        const waCards = await fetchWhatsappCardsFromFirestore();
+        setWhatsappCardsList(waCards);
+      } catch (e) {}
 
       const audioLib = getStoredAudioLibrary();
       setBgTracks(audioLib.bgTracks);
@@ -1491,6 +1515,60 @@ export default function AdminDashboardPage() {
     setShowOngoingModal(false);
   };
 
+  // --- WHATSAPP / DAILY DARSHAN CARDS HANDLERS ---
+  const handleSaveWhatsappCardForm = async () => {
+    if (!waTitle.trim()) {
+      alert("Please enter a Card Title (e.g. Daily Deity Darshan).");
+      return;
+    }
+    if (!waUrl.trim()) {
+      alert("Please enter the WhatsApp Group or Channel link.");
+      return;
+    }
+    setWaSaving(true);
+    try {
+      const updated = await saveWhatsappCard({
+        id: editingWhatsappId || `wa-${Date.now()}`,
+        title: waTitle.trim(),
+        description: waDescription.trim() || "Join our official WhatsApp group to receive daily temple Deity Darshan & sacred announcements.",
+        image: waImage.trim() || "/images/deities/rv2.jpg",
+        whatsappUrl: waUrl.trim(),
+        buttonText: waButtonText.trim() || "Join",
+        badgeText: waBadgeText.trim() || "Daily Darshan • WhatsApp",
+        active: true,
+      });
+      setWhatsappCardsList(updated);
+      setEditingWhatsappId(null);
+      setWaTitle("");
+      setWaDescription("");
+      setWaImage("/images/deities/rv2.jpg");
+      setWaUrl("");
+      setWaButtonText("Join");
+      setWaBadgeText("Daily Darshan • WhatsApp");
+    } finally {
+      setWaSaving(false);
+    }
+  };
+
+  const handleOpenEditWhatsappCard = (card: WhatsappCommunityCard) => {
+    setEditingWhatsappId(card.id);
+    setWaTitle(card.title || "");
+    setWaDescription(card.description || "");
+    setWaImage(card.image || "/images/deities/rv2.jpg");
+    setWaUrl(card.whatsappUrl || "");
+    setWaButtonText(card.buttonText || "Join");
+    setWaBadgeText(card.badgeText || "Daily Darshan • WhatsApp");
+  };
+
+  const handleDeleteWhatsappCard = async (cardId: string) => {
+    if (!confirm("Delete this WhatsApp / Daily Darshan card?")) return;
+    const updated = await deleteWhatsappCard(cardId);
+    setWhatsappCardsList(updated);
+    if (editingWhatsappId === cardId) {
+      setEditingWhatsappId(null);
+    }
+  };
+
   const handleDeleteOngoingCourse = async (courseId: string) => {
     if (!confirm("Are you sure you want to delete this ongoing course?")) return;
     const updated = ongoingCoursesList.filter(c => c.id !== courseId);
@@ -1956,6 +2034,7 @@ export default function AdminDashboardPage() {
     { id: "ongoing-courses", label: "Courses & Live Classes", icon: BookOpen, count: ongoingCoursesList.length },
     { id: "quizzes", label: "Quizzes & Audio", icon: Award, count: customQuizzes.length },
     { id: "media-library", label: "🎵 Media & Asset Library", icon: Music, count: bgTracks.length + correctSounds.length + wrongSounds.length + imageAssets.length },
+    { id: "whatsapp-cards", label: "💬 Daily Darshan / WhatsApp", icon: MessageCircle, count: whatsappCardsList.length },
     { id: "classes", label: "Seeker Registrations", icon: Calendar, count: registrations.length },
     { id: "inquiries", label: "Contact Enquiries", icon: Mail, count: inquiries.length },
     { id: "quiz-attendees", label: "Quiz Attended", icon: UserCheck, count: quizAttendees.length },
@@ -2077,6 +2156,7 @@ export default function AdminDashboardPage() {
                 {activeTab === "ongoing-courses" && "📅 Manage Ongoing Courses & Live Classes"}
                 {activeTab === "quizzes" && "🏆 Vedic Quizzes & Audio Settings"}
                 {activeTab === "media-library" && "🎵 Central Media & Devotional Asset Library"}
+                {activeTab === "whatsapp-cards" && "💬 Daily Darshan & WhatsApp Community Cards"}
                 {activeTab === "classes" && "📋 Seeker Registrations"}
                 {activeTab === "inquiries" && "✉️ Contact Enquiries"}
                 {activeTab === "quiz-attendees" && "🎯 Quiz Attendees & Analytics"}
@@ -3712,6 +3792,237 @@ export default function AdminDashboardPage() {
                 </div>
               )}
 
+            </div>
+          )}
+
+          {/* =========================================================================
+              TAB 4B: DAILY DARSHAN & WHATSAPP COMMUNITY CARDS (HOME PAGE FIRST SECTION)
+              ========================================================================= */}
+          {activeTab === "whatsapp-cards" && (
+            <div className="space-y-6">
+              {/* Add / Edit WhatsApp Card */}
+              <div className="bg-white rounded-3xl p-6 sm:p-8 border-2 border-emerald-200 shadow-sm space-y-5">
+                <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+                  <div>
+                    <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                      <MessageCircle className="w-5 h-5 text-emerald-600" />
+                      <span>{editingWhatsappId ? "Edit WhatsApp / Daily Darshan Card" : "Add WhatsApp / Daily Darshan Card"}</span>
+                    </h2>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      These cards appear at the top of the Homepage right below the Deity Darshan showcase with a Join button that opens your WhatsApp group or channel.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">Card Title *</label>
+                    <input
+                      type="text"
+                      value={waTitle}
+                      onChange={(e) => setWaTitle(e.target.value)}
+                      placeholder="e.g. Daily Deity Darshan WhatsApp Group"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">Badge Label</label>
+                    <input
+                      type="text"
+                      value={waBadgeText}
+                      onChange={(e) => setWaBadgeText(e.target.value)}
+                      placeholder="e.g. Daily Darshan • WhatsApp"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-emerald-900 mb-1">WhatsApp Group / Channel Link *</label>
+                    <input
+                      type="url"
+                      value={waUrl}
+                      onChange={(e) => setWaUrl(e.target.value)}
+                      placeholder="https://chat.whatsapp.com/... or https://whatsapp.com/channel/..."
+                      className="w-full px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50/30 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">Button Text</label>
+                    <input
+                      type="text"
+                      value={waButtonText}
+                      onChange={(e) => setWaButtonText(e.target.value)}
+                      placeholder="Join"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Short Details / Description</label>
+                  <textarea
+                    rows={2}
+                    value={waDescription}
+                    onChange={(e) => setWaDescription(e.target.value)}
+                    placeholder="e.g. Receive daily morning and evening darshan of Sri Sri Radha Vrindavanchandra, Gaura Nitai, Jagannath & Balaji directly on WhatsApp."
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                  />
+                </div>
+
+                {/* Thumbnail Selector + Upload + Preview */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start bg-emerald-50/40 p-4 rounded-2xl border border-emerald-200">
+                  <div className="space-y-2.5">
+                    <label className="block text-xs font-bold text-emerald-950">Card Thumbnail Image (Deity Preset, Tag, URL, or Upload)</label>
+                    <select
+                      value={waImage}
+                      onChange={(e) => setWaImage(resolveImageUrlByTag(e.target.value) || e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-white font-semibold"
+                    >
+                      <option value="/images/deities/rv2.jpg">Radha Vrindavanchandra (rv2)</option>
+                      <option value="/images/deities/gv.jpg">Gaura Nitai (GV)</option>
+                      <option value="/images/deities/jbs2.jpg">Jagannath Baladev Subhadra (JBS2)</option>
+                      <option value="/images/deities/balaji.jpg">Sri Balaji</option>
+                      {imageAssets.map((asset) => (
+                        <option key={asset.id} value={asset.name}>
+                          Tag: {asset.name} ({asset.title.slice(0, 25)})
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={waImage}
+                      onChange={(e) => setWaImage(e.target.value)}
+                      placeholder="https://... or /images/deities/rv2.jpg or tag"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-white"
+                    />
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-50 text-xs font-bold cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Upload Custom Image</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          try {
+                            const dataUrl = await scaleAndOptimizeImageFile(file, 800, 450, 0.85);
+                            setWaImage(dataUrl);
+                          } catch (err) {}
+                        }}
+                      />
+                    </label>
+                  </div>
+
+                  <div>
+                    <span className="block text-[11px] font-bold text-gray-600 mb-1.5">Thumbnail Preview (16:9)</span>
+                    <div className="relative w-full aspect-video rounded-xl overflow-hidden border-2 border-emerald-400 bg-slate-900 shadow-sm">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={resolveImageUrlByTag(waImage) || waImage || "/images/deities/rv2.jpg"}
+                        alt="WhatsApp Card Preview"
+                        className="w-full h-full object-cover object-top"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                  {editingWhatsappId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingWhatsappId(null);
+                        setWaTitle("");
+                        setWaDescription("");
+                        setWaImage("/images/deities/rv2.jpg");
+                        setWaUrl("");
+                        setWaButtonText("Join");
+                        setWaBadgeText("Daily Darshan • WhatsApp");
+                      }}
+                      className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold cursor-pointer"
+                    >
+                      Cancel Edit
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={waSaving}
+                    onClick={handleSaveWhatsappCardForm}
+                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-black shadow-md flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {waSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                    <span>{editingWhatsappId ? "Save Changes" : "Publish WhatsApp Card"}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Saved WhatsApp Cards Grid */}
+              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-amber-200 shadow-sm space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+                  <h3 className="text-base font-bold text-gray-900">
+                    Published Daily Darshan &amp; WhatsApp Cards ({whatsappCardsList.length})
+                  </h3>
+                </div>
+
+                {whatsappCardsList.length === 0 ? (
+                  <p className="text-xs text-gray-500 italic p-4 bg-emerald-50/40 rounded-xl">
+                    No WhatsApp cards added yet. Create your Daily Darshan card above and it will immediately appear at the top of the Homepage.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    {whatsappCardsList.map((card) => (
+                      <div key={card.id} className="rounded-2xl border-2 border-emerald-400 bg-white overflow-hidden shadow-sm flex flex-col justify-between">
+                        <div>
+                          <div className="relative w-full aspect-video bg-slate-900">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={resolveImageUrlByTag(card.image) || card.image || "/images/deities/rv2.jpg"}
+                              alt={card.title}
+                              className="w-full h-full object-cover object-top"
+                            />
+                            <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
+                              {card.badgeText || "Daily Darshan • WhatsApp"}
+                            </span>
+                          </div>
+                          <div className="p-4 space-y-1.5">
+                            <h4 className="font-black text-sm text-gray-900">{card.title}</h4>
+                            <p className="text-xs text-gray-600 line-clamp-2">{card.description}</p>
+                            <p className="text-[11px] text-emerald-700 font-mono truncate">{card.whatsappUrl}</p>
+                          </div>
+                        </div>
+                        <div className="px-4 py-3 border-t border-gray-100 flex items-center justify-between gap-2 bg-stone-50">
+                          <a
+                            href={card.whatsappUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs font-bold text-emerald-700 hover:underline flex items-center gap-1"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>Test Link</span>
+                          </a>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditWhatsappCard(card)}
+                              className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 hover:bg-amber-200 text-xs font-bold cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteWhatsappCard(card.id)}
+                              className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

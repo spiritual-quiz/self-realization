@@ -300,7 +300,7 @@ export default function CoursesCataloguePage() {
           </div>
         </div>
       ) : (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-7xl mx-auto">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 sm:gap-8 max-w-7xl mx-auto">
         {filteredCourses.map((c, idx) => {
           const isExpanded = expandedCourse === c.id;
           const accent = getCardAccent(idx);
@@ -308,19 +308,19 @@ export default function CoursesCataloguePage() {
           return (
             <div
               key={c.id}
-              className={`bg-white rounded-2xl ${accent.cardBorder} ${accent.shadow} transition-all duration-300 flex flex-col justify-between overflow-hidden group`}
+              className={`bg-white rounded-2xl ${accent.cardBorder} ${accent.cardAura} transition-all duration-300 flex flex-col justify-between overflow-hidden group`}
             >
               <div>
-                {/* 1. Compact Header Image Banner with Distinct Colored Highlight Frame */}
+                {/* 1. Auto-Adjusted 16:9 Thumbnail Banner with Distinct Aura Frame */}
                 <div className={`p-1.5 ${accent.thumbFrame}`}>
-                  <div className="relative w-full h-32 sm:h-36 rounded-xl bg-gradient-to-br from-slate-950 via-indigo-950 to-stone-900 overflow-hidden ring-1 ring-white/50">
+                  <div className="relative w-full aspect-video rounded-xl bg-gradient-to-br from-slate-950 via-indigo-950 to-stone-900 overflow-hidden ring-1 ring-white/50">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={resolveImageUrlByTag(c.thumbnail || c.image) || "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png"}
                       alt={getLocalized(c.title)}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
+                      className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/20 pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/15 pointer-events-none" />
                     <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-xs text-[10px] font-bold text-amber-300 border border-amber-400/30 uppercase tracking-wider shadow-sm">
                       {c.courseLanguage || "English"} • LMS
                     </div>

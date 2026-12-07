@@ -326,7 +326,7 @@ export default function StudentDashboardPage() {
             </Link>
           </div>
         ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
           {enrolledCourses
             .filter((c) => (c.courseLanguage || "English").toLowerCase() === selectedCourseLang.toLowerCase())
             .map((c, idx) => {
@@ -339,16 +339,16 @@ export default function StudentDashboardPage() {
             return (
             <div
               key={c.id}
-              className={`bg-white rounded-2xl overflow-hidden ${accent.cardBorder} ${accent.shadow} transition-all flex flex-col justify-between group`}
+              className={`bg-white rounded-2xl overflow-hidden ${accent.cardBorder} ${accent.cardAura} transition-all flex flex-col justify-between group`}
             >
               <div>
                 <div className={`p-1.5 ${accent.thumbFrame}`}>
-                  <div className="relative w-full h-32 sm:h-36 rounded-xl bg-slate-900 overflow-hidden ring-1 ring-white/50">
+                  <div className="relative w-full aspect-video rounded-xl bg-slate-900 overflow-hidden ring-1 ring-white/50">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={thumbUrl}
                       alt={typeof c.title === "object" ? (c.title[language] || c.title.en || c.title.hi) : c.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none" />
                     {c.enrollmentStatus !== "approved" && (
@@ -444,7 +444,7 @@ export default function StudentDashboardPage() {
             {language === "hi" ? "वर्तमान में कोई क्विज़ उपलब्ध नहीं है।" : "No quizzes uploaded yet."}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
             {studentQuizzes.map((q, idx) => {
               const titleStr = typeof q.title === "object" ? (q.title[language] || q.title.en || q.title.hi) : (q.title || "Vedic Quiz");
               const descStr = q.description
@@ -457,16 +457,16 @@ export default function StudentDashboardPage() {
               return (
                 <div
                   key={q.id}
-                  className={`bg-white rounded-2xl overflow-hidden ${accent.cardBorder} ${accent.shadow} transition-all flex flex-col justify-between group`}
+                  className={`bg-white rounded-2xl overflow-hidden ${accent.cardBorder} ${accent.cardAura} transition-all flex flex-col justify-between group`}
                 >
                   <div>
                     <div className={`p-1.5 ${accent.thumbFrame}`}>
-                      <div className="relative w-full h-32 sm:h-36 rounded-xl bg-slate-900 overflow-hidden ring-1 ring-white/50">
+                      <div className="relative w-full aspect-video rounded-xl bg-slate-900 overflow-hidden ring-1 ring-white/50">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={imgUrl}
                           alt={titleStr}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none" />
                         <span className="absolute bottom-2 right-2 text-[10px] font-bold text-amber-200 bg-black/65 px-2 py-0.5 rounded-md border border-amber-400/30">
