@@ -201,9 +201,6 @@ export default function LiveClassesPage() {
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20 pointer-events-none" />
-                <div className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/60 backdrop-blur-xs text-[10px] font-bold text-emerald-300 border border-emerald-400/30 uppercase tracking-wider shadow-sm">
-                  SelfRealization Academy
-                </div>
               </div>
 
               {/* 2. Card Content Body */}
@@ -267,7 +264,7 @@ export default function LiveClassesPage() {
                   </div>
                   <div className="flex items-center justify-between text-slate-500 pl-5">
                     <span>Room: <strong>{item.roomNumber || "TBD"}</strong></span>
-                    <span>Mode: <strong>{item.mode}</strong></span>
+                    <span>Mode: <strong>{item.mode?.trim().toLowerCase() === "both" ? "Online and Offline" : item.mode}</strong></span>
                   </div>
                 </div>
 

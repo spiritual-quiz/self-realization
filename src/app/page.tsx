@@ -482,7 +482,7 @@ export default function HomePage() {
                       <MapPin className="w-4 h-4 text-amber-600 shrink-0" />
                       <span>
                         {item.venue ? `${item.venue}${item.roomNumber ? ` (${item.roomNumber})` : ""} • ` : ""}
-                        {item.mode}
+                        {item.mode?.trim().toLowerCase() === "both" ? "Online and Offline" : item.mode}
                       </span>
                     </div>
                   </div>

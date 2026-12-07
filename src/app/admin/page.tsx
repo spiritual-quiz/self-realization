@@ -2573,7 +2573,7 @@ export default function AdminDashboardPage() {
                             <span className={`absolute top-2.5 left-2.5 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md ${
                               item.status === "Ongoing" ? "bg-emerald-600 text-white" : "bg-amber-600 text-white"
                             }`}>
-                              {item.status} • {item.mode}
+                              {item.status} • {item.mode?.trim().toLowerCase() === "both" ? "Online and Offline" : item.mode}
                             </span>
                             <span className="absolute top-2.5 right-2.5 text-[11px] font-black text-amber-950 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-md">
                               {item.price || (item.isPaid ? "Paid" : "Free")}
@@ -5133,7 +5133,7 @@ export default function AdminDashboardPage() {
                   onChange={(e) => setOngoingMode(e.target.value as any)}
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-white"
                 >
-                  <option value="Both">Both (Online + Offline)</option>
+                  <option value="Both">Online and Offline</option>
                   <option value="Online">Online Only</option>
                   <option value="Offline">Offline Only</option>
                 </select>
