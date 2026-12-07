@@ -127,3 +127,16 @@ export function getQuizBilingualDesc(description: any): { hi: string; en: string
   };
 }
 
+/**
+ * Picks text strictly in the active language ('hi' or 'en'),
+ * falling back to the alternate language only if the chosen language is empty.
+ */
+export function getLocalizedQuizText(value: any, language: "en" | "hi", fallback = ""): string {
+  if (!value) return fallback;
+  if (typeof value === "string") return value.trim() || fallback;
+  const primary = String(value[language] || "").trim();
+  if (primary) return primary;
+  const secondary = String(value[language === "hi" ? "en" : "hi"] || "").trim();
+  return secondary || fallback;
+}
+

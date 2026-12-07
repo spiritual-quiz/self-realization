@@ -46,6 +46,7 @@ import { generateQuizCertificatePdf } from "@/lib/pdf/certificateGenerator";
 import { db } from "@/lib/firebase/client";
 import { doc, getDoc, collection, addDoc, updateDoc } from "firebase/firestore";
 import { resolveImageUrlByTag } from "@/lib/imageLibrary";
+import { getLocalizedQuizText } from "@/lib/cardAccents";
 import {
   WhatsappCommunityCard,
   getStoredWhatsappCards,
@@ -1214,7 +1215,7 @@ function QuizPlayInner() {
 
           <div className="space-y-2">
             <span className="text-xs font-bold uppercase tracking-wider text-amber-700 bg-amber-100 px-3 py-1 rounded-full border border-amber-300">
-              Vedic Interactive Assessment
+              {language === "hi" ? "वैदिक प्रश्नोत्तरी मंच" : "Vedic Interactive Assessment"}
             </span>
             <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">
               {quizTitle}
@@ -1261,18 +1262,18 @@ function QuizPlayInner() {
                 className="w-full py-4 px-6 rounded-2xl font-black text-base text-white bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 hover:from-amber-700 hover:to-orange-700 shadow-xl shadow-orange-500/25 transition-all flex items-center justify-center gap-2 transform active:scale-95 cursor-pointer"
               >
                 <Sparkles className="w-5 h-5 text-amber-200" />
-                <span>Start Quiz</span>
+                <span>{language === "hi" ? "क्विज़ शुरू करें" : "Start Quiz"}</span>
                 <ArrowRight className="w-5 h-5" />
               </button>
             </div>
           </form>
 
           <div className="flex items-center justify-center gap-4 text-xs text-gray-500 pt-2 border-t border-gray-100">
-            <span>✓ {questions.length} Questions</span>
+            <span>✓ {questions.length} {language === "hi" ? "प्रश्न" : "Questions"}</span>
             <span>•</span>
-            <span>✓ {timerDuration}s per Question</span>
+            <span>✓ {timerDuration}{language === "hi" ? " सेकंड / प्रश्न" : "s per Question"}</span>
             <span>•</span>
-            <span>✓ Official Certificate</span>
+            <span>✓ {language === "hi" ? "आधिकारिक प्रमाण-पत्र" : "Official Certificate"}</span>
           </div>
         </div>
       </div>
@@ -1835,22 +1836,30 @@ function QuizPlayInner() {
             <div className="text-center sm:text-left">
               <h3 className="text-lg sm:text-xl font-black text-gray-900 flex items-center justify-center sm:justify-start gap-2">
                 <FileText className="w-5 h-5 text-amber-600" />
-                <span>Detailed Question Review &amp; Explanations</span>
+                <span>
+                  {language === "hi" ? "विस्तृत प्रश्न एवं उत्तर समीक्षा" : "Detailed Question Review & Explanations"}
+                </span>
               </h3>
               <p className="text-xs font-semibold text-gray-700 mt-1">
-                विस्तृत प्रश्न एवं उत्तर समीक्षा • {showReviewDetails ? "Hide details / विवरण छुपाएं" : "View complete Hindi & English explanations"}
+                {language === "hi"
+                  ? showReviewDetails ? "विवरण छुपाने के लिए क्लिक करें" : "सभी प्रश्नों, सही उत्तरों और शास्त्रोक्त व्याख्या देखें"
+                  : showReviewDetails ? "Click to hide details" : "View complete explanations and answers"}
               </p>
             </div>
             <div className="flex items-center gap-3">
               <span className="text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-200">
-                {questions.length} Questions
+                {questions.length} {language === "hi" ? "प्रश्न" : "Questions"}
               </span>
               <button
                 type="button"
                 onClick={() => setShowReviewDetails(!showReviewDetails)}
                 className="px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 text-white shadow-md flex items-center gap-1.5 cursor-pointer shrink-0 transition-transform active:scale-95"
               >
-                <span>{showReviewDetails ? "Hide Review ▲" : "View Detailed Review ▼"}</span>
+                <span>
+                  {language === "hi"
+                    ? (showReviewDetails ? "समीक्षा छुपाएं ▲" : "विस्तृत समीक्षा देखें ▼")
+                    : (showReviewDetails ? "Hide Review ▲" : "View Detailed Review ▼")}
+                </span>
               </button>
             </div>
           </div>
@@ -1864,6 +1873,10 @@ function QuizPlayInner() {
                   const selectedKey = log?.selected && log.selected !== "TIMEOUT" ? (log.selected as "A" | "B" | "C" | "D") : null;
                   const selectedOpt = selectedKey ? q.options[selectedKey] : null;
                   const correctOpt = q.options[q.correctAnswer];
+                  const localizedQuestion = getLocalizedQuizText(q.question, language);
+                  const localizedSelected = selectedOpt ? getLocalizedQuizText(selectedOpt, language) : "";
+                  const localizedCorrect = correctOpt ? getLocalizedQuizText(correctOpt, language) : "";
+                  const localizedExplanation = getLocalizedQuizText(q.explanation, language);
 
                   return (
                     <div
@@ -1881,73 +1894,59 @@ function QuizPlayInner() {
                               {idx + 1}
                             </span>
                             <span className={`text-xs font-bold uppercase tracking-wider ${isCorrect ? "text-emerald-700" : "text-rose-700"}`}>
-                              {isCorrect ? "Correct Answer / सही उत्तर ✓" : "Incorrect Answer / गलत उत्तर ✕"}
+                              {language === "hi"
+                                ? (isCorrect ? "सही उत्तर ✓" : "गलत उत्तर ✕")
+                                : (isCorrect ? "Correct Answer ✓" : "Incorrect Answer ✕")}
                             </span>
                           </div>
-                          {q.question.hi && (
+                          {localizedQuestion && (
                             <h4 className="text-sm sm:text-base font-bold text-gray-950 leading-snug">
-                              {q.question.hi}
+                              {localizedQuestion}
                             </h4>
-                          )}
-                          {q.question.en && q.question.en.trim() !== (q.question.hi || "").trim() && (
-                            <p className="text-sm sm:text-base font-bold text-gray-900 leading-snug">
-                              {q.question.en}
-                            </p>
                           )}
                         </div>
 
                         <span className="text-xs font-mono font-bold text-amber-900 bg-amber-100 px-2.5 py-1 rounded-md shrink-0 border border-amber-200">
-                          {q.points} Pts
+                          {q.points} {language === "hi" ? "अंक" : "Pts"}
                         </span>
                       </div>
 
-                      {/* Selected vs Correct Comparison (Bilingual: Hindi + English) */}
+                      {/* Selected vs Correct Comparison (Strictly Selected Language) */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs sm:text-sm">
                         <div className={`p-3.5 rounded-xl border ${isCorrect ? "bg-emerald-100/70 border-emerald-300 text-emerald-950" : "bg-rose-100/70 border-rose-300 text-rose-950"}`}>
                           <p className="font-black text-[11px] uppercase tracking-wider mb-1">
-                            आपने चुना / Your Selected Answer:
+                            {language === "hi" ? "आपने चुना:" : "Your Selected Answer:"}
                           </p>
                           {selectedOpt ? (
-                            <div className="space-y-0.5 font-bold">
-                              {selectedOpt.hi && <p>Option {selectedKey}: {selectedOpt.hi}</p>}
-                              {selectedOpt.en && selectedOpt.en.trim() !== (selectedOpt.hi || "").trim() && (
-                                <p className="text-gray-900">Option {selectedKey}: {selectedOpt.en}</p>
-                              )}
-                            </div>
+                            <p className="font-bold">
+                              {language === "hi" ? `विकल्प ${selectedKey}: ${localizedSelected}` : `Option ${selectedKey}: ${localizedSelected}`}
+                            </p>
                           ) : (
-                            <p className="font-bold">समय समाप्त / Timed Out (No Answer)</p>
+                            <p className="font-bold">
+                              {language === "hi" ? "समय समाप्त (कोई उत्तर नहीं)" : "Timed Out (No Answer)"}
+                            </p>
                           )}
                         </div>
 
                         <div className="p-3.5 rounded-xl border bg-emerald-100/70 border-emerald-300 text-emerald-950">
                           <p className="font-black text-[11px] uppercase tracking-wider mb-1 text-emerald-900">
-                            सही जवाब / Correct Answer:
+                            {language === "hi" ? "सही जवाब:" : "Correct Answer:"}
                           </p>
-                          <div className="space-y-0.5 font-bold">
-                            {correctOpt?.hi && <p>Option {q.correctAnswer}: {correctOpt.hi}</p>}
-                            {correctOpt?.en && correctOpt.en.trim() !== (correctOpt.hi || "").trim() && (
-                              <p className="text-emerald-950">Option {q.correctAnswer}: {correctOpt.en}</p>
-                            )}
-                          </div>
+                          <p className="font-bold">
+                            {language === "hi" ? `विकल्प ${q.correctAnswer}: ${localizedCorrect}` : `Option ${q.correctAnswer}: ${localizedCorrect}`}
+                          </p>
                         </div>
                       </div>
 
-                      {/* Scriptural Explanation Note (Equal Bold Font Size for Hindi & English) */}
-                      {(q.explanation.hi || q.explanation.en) && (
+                      {/* Scriptural Explanation Note (Strictly Selected Language) */}
+                      {localizedExplanation && (
                         <div className="p-4 bg-white rounded-xl border border-amber-200 text-xs sm:text-sm text-gray-900 space-y-1.5">
                           <span className="font-black text-amber-900 text-xs uppercase tracking-wide block">
-                            शास्त्रोक्त व्याख्या / Scriptural Explanation:
+                            {language === "hi" ? "शास्त्रोक्त व्याख्या:" : "Scriptural Explanation:"}
                           </span>
-                          {q.explanation.hi && (
-                            <p className="text-xs sm:text-sm font-bold text-gray-950 leading-relaxed">
-                              {q.explanation.hi}
-                            </p>
-                          )}
-                          {q.explanation.en && q.explanation.en.trim() !== (q.explanation.hi || "").trim() && (
-                            <p className="text-xs sm:text-sm font-bold text-slate-900 leading-relaxed">
-                              {q.explanation.en}
-                            </p>
-                          )}
+                          <p className="text-xs sm:text-sm font-bold text-gray-950 leading-relaxed">
+                            {localizedExplanation}
+                          </p>
                         </div>
                       )}
                     </div>
@@ -2212,7 +2211,7 @@ function QuizPlayInner() {
                 />
               </div>
               <div className="mt-2 px-5 py-2 rounded-full bg-rose-600 text-white font-black text-xs sm:text-base border-2 border-rose-300 shadow-2xl flex items-center gap-2">
-                <span>गलत उत्तर / Incorrect • Keep Going!</span>
+                <span>{language === "hi" ? "गलत उत्तर • आगे बढ़ते रहें!" : "Incorrect • Keep Going!"}</span>
                 <span>😢</span>
               </div>
             </div>
@@ -2246,7 +2245,9 @@ function QuizPlayInner() {
                 />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-1.5 sm:p-2 flex justify-center pointer-events-none">
                   <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-amber-200 bg-black/70 px-2.5 py-0.5 rounded-full border border-amber-400/60 backdrop-blur-xs">
-                    QUESTION {currentIndex + 1} OF {questions.length}
+                    {language === "hi"
+                      ? `प्रश्न ${currentIndex + 1} / ${questions.length}`
+                      : `QUESTION ${currentIndex + 1} OF ${questions.length}`}
                   </span>
                 </div>
               </div>
@@ -2255,14 +2256,11 @@ function QuizPlayInner() {
             {/* QUESTION & 4 OPTIONS COLUMN */}
             <div className="lg:col-span-7 flex flex-col justify-between space-y-2 sm:space-y-3">
               
-              {/* Question Text (Both Hindi & English Equal Font Sizes) */}
+              {/* Question Text (Strictly Selected Language) */}
               <div className="space-y-1 text-center lg:text-left relative z-10">
-                <h2 className={`text-sm sm:text-lg lg:text-xl font-black ${activeTheme.qHindiText || "text-[#260B02]"} leading-snug tracking-tight drop-shadow-xs`}>
-                  {currentQ.question.hi}
+                <h2 className={`text-base sm:text-lg lg:text-xl font-black ${activeTheme.qHindiText || "text-[#260B02]"} leading-snug tracking-tight drop-shadow-xs`}>
+                  {getLocalizedQuizText(currentQ.question, language)}
                 </h2>
-                <p className={`text-sm sm:text-lg lg:text-xl font-bold ${activeTheme.qEngText || "text-[#5A2408]"} leading-snug tracking-tight`}>
-                  {currentQ.question.en}
-                </p>
               </div>
 
               {/* 4 Capsule Pill Options Grid (2x2 on mobile, single stack on desktop) */}
@@ -2271,6 +2269,7 @@ function QuizPlayInner() {
                   const isSelected = selectedOption === optKey;
                   const isCorrect = currentQ.correctAnswer === optKey;
                   const style = pillStyles[optKey];
+                  const optionText = getLocalizedQuizText(currentQ.options[optKey], language);
 
                   let cardStateClass = style.bg;
                   if (isAnswered) {
@@ -2289,7 +2288,7 @@ function QuizPlayInner() {
                       type="button"
                       disabled={isAnswered}
                       onClick={() => handleSelectOption(optKey)}
-                      className={`w-full p-2 sm:p-2.5 lg:p-3 rounded-xl sm:rounded-full border-2 text-left transition-all duration-150 flex items-center justify-between gap-2 sm:gap-3 shadow-xs transform active:scale-98 cursor-pointer ${cardStateClass}`}
+                      className={`w-full p-2.5 sm:p-3 rounded-xl sm:rounded-full border-2 text-left transition-all duration-150 flex items-center justify-between gap-2 sm:gap-3 shadow-xs transform active:scale-98 cursor-pointer ${cardStateClass}`}
                     >
                       <div className="flex items-center gap-2 sm:gap-3 grow overflow-hidden">
                         {/* Option Circle */}
@@ -2301,13 +2300,10 @@ function QuizPlayInner() {
                           {isAnswered && isCorrect ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : optKey}
                         </span>
 
-                        {/* Option Text (Both Hindi & English Equal Font Sizes) */}
-                        <div className="leading-snug space-y-0.5">
+                        {/* Option Text (Strictly Selected Language) */}
+                        <div className="leading-snug">
                           <p className="text-xs sm:text-sm font-bold text-gray-900 line-clamp-2">
-                            {currentQ.options[optKey].hi}
-                          </p>
-                          <p className="text-xs sm:text-sm font-semibold text-gray-800 line-clamp-2">
-                            {currentQ.options[optKey].en}
+                            {optionText}
                           </p>
                         </div>
                       </div>
@@ -2328,21 +2324,28 @@ function QuizPlayInner() {
                     <div className="p-2 sm:p-2.5 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between gap-2 text-emerald-900">
                       <div className="flex items-center gap-1.5">
                         <span className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs">✓</span>
-                        <span className="font-bold text-xs">Correct! Advancing in 2s...</span>
+                        <span className="font-bold text-xs">
+                          {language === "hi" ? "सही जवाब! 2 सेकंड में अगला प्रश्न..." : "Correct! Advancing in 2s..."}
+                        </span>
                       </div>
                       <button
                         type="button"
                         onClick={handleNextQuestion}
                         className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
                       >
-                        Next ➔
+                        {language === "hi" ? "अगला ➔" : "Next ➔"}
                       </button>
                     </div>
                   ) : (
                     <div className="p-2 sm:p-2.5 bg-amber-50 border border-amber-300 rounded-xl flex items-center justify-between gap-2">
                       <div className="text-xs text-amber-950 truncate">
                         <span className="font-bold">
-                          {isTimeUp ? "⌛ Time up! Moving to next question..." : "✕ Correct: " + currentQ.correctAnswer + " - " + currentQ.options[currentQ.correctAnswer].hi}
+                          {isTimeUp
+                            ? (language === "hi" ? "⌛ समय समाप्त! अगले प्रश्न पर जा रहे हैं..." : "⌛ Time up! Moving to next question...")
+                            : (language === "hi" ? "✕ सही जवाब: " : "✕ Correct: ") +
+                              currentQ.correctAnswer +
+                              " - " +
+                              getLocalizedQuizText(currentQ.options[currentQ.correctAnswer], language)}
                         </span>
                       </div>
                       <button
@@ -2350,7 +2353,7 @@ function QuizPlayInner() {
                         onClick={handleNextQuestion}
                         className="px-3 py-1 rounded-lg font-black text-xs bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 text-white shadow-xs shrink-0 cursor-pointer"
                       >
-                        Next ➔
+                        {language === "hi" ? "अगला ➔" : "Next ➔"}
                       </button>
                     </div>
                   )}

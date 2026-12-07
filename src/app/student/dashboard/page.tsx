@@ -22,7 +22,7 @@ import { resolveImageUrlByTag, fetchImageLibraryFromFirestore } from "@/lib/imag
 import { db } from "@/lib/firebase/client";
 import { collection, getDocs, limit, query, onSnapshot } from "firebase/firestore";
 import { getDeletedQuizIds, subscribeToCatalogSync } from "@/lib/catalogSync";
-import { getCardAccent, formatQuizBilingualHeading, getQuizBilingualDesc } from "@/lib/cardAccents";
+import { getCardAccent, getLocalizedQuizText } from "@/lib/cardAccents";
 import {
   fetchEnrollmentsByEmail,
   fetchCourseProgress,
@@ -447,8 +447,18 @@ export default function StudentDashboardPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
             {studentQuizzes.map((q, idx) => {
-              const titleStr = formatQuizBilingualHeading(q.title);
-              const descObj = getQuizBilingualDesc(q.description);
+              const titleStr = getLocalizedQuizText(
+                q.title,
+                language,
+                language === "hi" ? "वैदिक प्रश्नोत्तरी" : "Vedic Quiz"
+              );
+              const descStr = getLocalizedQuizText(
+                q.description,
+                language,
+                language === "hi"
+                  ? "अपने आध्यात्मिक ज्ञान का परीक्षण करें और तुरंत सत्यापित प्रमाण-पत्र प्राप्त करें।"
+                  : "Test your spiritual knowledge and earn an instant verifiable certificate."
+              );
               const questionsCount = q.questionCount || q.questions?.length || 10;
               const imgUrl = resolveImageUrlByTag(q.image || q.imageUrl || "krishna");
               const accent = getCardAccent(idx);
@@ -470,7 +480,7 @@ export default function StudentDashboardPage() {
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none" />
                         <span className="absolute bottom-2 right-2 text-[10px] font-bold text-amber-200 bg-black/65 px-2 py-0.5 rounded-md border border-amber-400/30">
-                          {q.category || "Vedic Quiz"}
+                          {q.category || (language === "hi" ? "वैदिक क्विज़" : "Vedic Quiz")}
                         </span>
                       </div>
                     </div>
@@ -479,23 +489,16 @@ export default function StudentDashboardPage() {
                       <h3 className={`text-base font-black line-clamp-2 transition-colors ${accent.titleColor}`}>
                         {titleStr}
                       </h3>
-                      <div className="text-xs text-slate-600 leading-snug space-y-0.5">
-                        {descObj.hi || descObj.en ? (
-                          <>
-                            {descObj.hi && <p className="font-semibold text-amber-900 line-clamp-2">{descObj.hi}</p>}
-                            {descObj.en && descObj.en !== descObj.hi && (
-                              <p className="line-clamp-2">{descObj.en}</p>
-                            )}
-                          </>
-                        ) : (
-                          <p className="line-clamp-2">
-                            Test your spiritual knowledge and earn an instant verifiable certificate.
-                          </p>
-                        )}
-                      </div>
+                      <p className="text-xs text-slate-600 leading-snug line-clamp-2">
+                        {descStr}
+                      </p>
                       <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100 text-slate-600 font-semibold">
-                        <span>{questionsCount} Questions</span>
-                        <span className="text-emerald-700 font-bold">Total Marks: {q.totalMarks || questionsCount * 10}</span>
+                        <span>{questionsCount} {language === "hi" ? "प्रश्न" : "Questions"}</span>
+                        <span className="text-emerald-700 font-bold">
+                          {language === "hi"
+                            ? `कुल अंक: ${q.totalMarks || questionsCount * 10}`
+                            : `Total Marks: ${q.totalMarks || questionsCount * 10}`}
+                        </span>
                       </div>
                     </div>
                   </div>

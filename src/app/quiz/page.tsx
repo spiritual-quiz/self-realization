@@ -9,7 +9,7 @@ import { resolveImageUrlByTag, fetchImageLibraryFromFirestore } from "@/lib/imag
 import { db } from "@/lib/firebase/client";
 import { collection, getDocs, query, limit, onSnapshot } from "firebase/firestore";
 import { subscribeToCatalogSync, getDeletedQuizIds } from "@/lib/catalogSync";
-import { getCardAccent, formatQuizBilingualHeading, getQuizBilingualDesc } from "@/lib/cardAccents";
+import { getCardAccent, getLocalizedQuizText } from "@/lib/cardAccents";
 
 export default function QuizOverviewPage() {
   const { t, language } = useLanguage();
@@ -139,8 +139,18 @@ export default function QuizOverviewPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 sm:gap-8">
             {customQuizzes.map((q: any, idx: number) => {
-              const titleStr = formatQuizBilingualHeading(q.title);
-              const descObj = getQuizBilingualDesc(q.description);
+              const titleStr = getLocalizedQuizText(
+                q.title,
+                language,
+                language === "hi" ? "वैदिक प्रश्नोत्तरी" : "Vedic Quiz"
+              );
+              const descStr = getLocalizedQuizText(
+                q.description,
+                language,
+                language === "hi"
+                  ? "अपनी आध्यात्मिक बुद्धि का परीक्षण करें, अंक अर्जित करें और आधिकारिक सत्यापित प्रमाण-पत्र प्राप्त करें।"
+                  : "Test your spiritual intellect, earn marks, and receive an official verifiable devotional certificate."
+              );
               const questionsCount = q.questionCount || q.questions?.length || q.questions || 10;
               const imgUrl = resolveImageUrlByTag(q.image || q.imageUrl || "krishna");
               const accent = getCardAccent(idx);
@@ -163,7 +173,7 @@ export default function QuizOverviewPage() {
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none" />
                         <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-xs text-[10px] font-bold text-amber-200 border border-amber-400/30">
-                          {q.category || "Vedic Quiz"}
+                          {q.category || (language === "hi" ? "वैदिक क्विज़" : "Vedic Quiz")}
                         </span>
                       </div>
                     </div>
@@ -171,56 +181,54 @@ export default function QuizOverviewPage() {
                     {/* 2. Compact Card Content Body */}
                     <div className="p-3.5 sm:p-4 space-y-2">
                       
-                      {/* Quiz Title (Hindi / English) */}
+                      {/* Quiz Title (Strictly selected language) */}
                       <h3 className={`text-base font-black leading-snug transition-colors line-clamp-2 ${accent.titleColor}`}>
                         {titleStr}
                       </h3>
 
-                      {/* Short Description (Hindi & English) */}
-                      <div className="text-xs text-slate-600 leading-snug space-y-0.5">
-                        {descObj.hi || descObj.en ? (
-                          <>
-                            {descObj.hi && <p className="font-semibold text-amber-900 line-clamp-2">{descObj.hi}</p>}
-                            {descObj.en && descObj.en !== descObj.hi && (
-                              <p className="line-clamp-2">{descObj.en}</p>
-                            )}
-                          </>
-                        ) : (
-                          <p className="line-clamp-2">
-                            Test your spiritual intellect, earn marks, and receive an official verifiable devotional certificate.
-                          </p>
-                        )}
-                      </div>
+                      {/* Short Description (Strictly selected language) */}
+                      <p className="text-xs text-slate-600 leading-snug line-clamp-2">
+                        {descStr}
+                      </p>
 
                       {/* Organizer & FREE Badge */}
                       <div className="flex items-center justify-between gap-2 pt-0.5">
                         <p className="text-xs font-bold text-slate-800 truncate">
-                          By SelfRealization Outreach
+                          {language === "hi" ? "प्रस्तुति: सेल्फरियलाइजेशन आउटरीच" : "By SelfRealization Outreach"}
                         </p>
                         <span className="text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider bg-emerald-600 text-white shrink-0">
-                          FREE
+                          {language === "hi" ? "निःशुल्क" : "FREE"}
                         </span>
                       </div>
 
                       {/* Questions & Duration Row */}
                       <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">
-                        <span className="text-slate-600 font-semibold">{questionsCount} Questions</span>
-                        <span className="text-sky-700 font-bold">{q.timerSeconds || 10}s per Question</span>
+                        <span className="text-slate-600 font-semibold">
+                          {questionsCount} {language === "hi" ? "प्रश्न" : "Questions"}
+                        </span>
+                        <span className="text-sky-700 font-bold">
+                          {q.timerSeconds || 10}
+                          {language === "hi" ? " सेकंड / प्रश्न" : "s per Question"}
+                        </span>
                       </div>
 
                       {/* Certificate Badge */}
                       <div className="flex items-center gap-1.5 text-[11px] text-amber-600 font-semibold">
                         <Award className="w-3.5 h-3.5 text-amber-500" />
-                        <span>Official Certificate Included</span>
+                        <span>
+                          {language === "hi" ? "आधिकारिक प्रमाण-पत्र शामिल" : "Official Certificate Included"}
+                        </span>
                       </div>
 
                       {/* Details Box */}
                       <div className="p-2 bg-slate-50 rounded-xl border border-slate-200/70 text-[11px] text-slate-700 flex items-center justify-between">
                         <span className="font-bold text-emerald-800">
-                          Total Marks: {q.totalMarks || (questionsCount * 10)}
+                          {language === "hi"
+                            ? `कुल अंक: ${q.totalMarks || questionsCount * 10}`
+                            : `Total Marks: ${q.totalMarks || questionsCount * 10}`}
                         </span>
                         <span className="text-slate-500">
-                          <strong>Instant Certificate</strong>
+                          <strong>{language === "hi" ? "तुरंत प्रमाण-पत्र" : "Instant Certificate"}</strong>
                         </span>
                       </div>
 
@@ -233,7 +241,7 @@ export default function QuizOverviewPage() {
                       href={`/quiz/play?id=${q.id}`}
                       className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-amber-600 via-orange-500 to-amber-600 hover:from-emerald-600 hover:to-teal-600 shadow-md shadow-amber-600/25 transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer text-center"
                     >
-                      <span>Start Quiz Play</span>
+                      <span>{language === "hi" ? "क्विज़ शुरू करें" : "Start Quiz Play"}</span>
                       <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
                     </Link>
                   </div>

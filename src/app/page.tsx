@@ -33,7 +33,7 @@ import { db } from "@/lib/firebase/client";
 import { collection, addDoc, serverTimestamp, onSnapshot, query, limit } from "firebase/firestore";
 import { subscribeToCatalogSync, getDeletedCourseIds, getDeletedQuizIds } from "@/lib/catalogSync";
 import { resolveImageUrlByTag, fetchImageLibraryFromFirestore } from "@/lib/imageLibrary";
-import { getCardAccent, formatQuizBilingualHeading, getQuizBilingualDesc } from "@/lib/cardAccents";
+import { getCardAccent, getLocalizedQuizText } from "@/lib/cardAccents";
 import {
   WhatsappCommunityCard,
   getStoredWhatsappCards,
@@ -974,8 +974,18 @@ export default function HomePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 sm:gap-8">
               {quizzesList.map((q: any, idx: number) => {
                 const accent = getCardAccent(idx);
-                const titleStr = formatQuizBilingualHeading(q.title);
-                const descObj = getQuizBilingualDesc(q.description);
+                const titleStr = getLocalizedQuizText(
+                  q.title,
+                  language,
+                  language === "hi" ? "वैदिक प्रश्नोत्तरी" : "Vedic Quiz"
+                );
+                const descStr = getLocalizedQuizText(
+                  q.description,
+                  language,
+                  language === "hi"
+                    ? "अपने आध्यात्मिक ज्ञान का परीक्षण करें, मधुर ध्वनि का आनंद लें और तुरंत सत्यापित प्रमाण-पत्र प्राप्त करें।"
+                    : "Test your spiritual knowledge, enjoy pleasant chimes, and earn an instant verifiable certificate."
+                );
                 const qCount = q.questionCount || q.questions?.length || 10;
                 const imgUrl = resolveImageUrlByTag(q.image || q.imageUrl || "krishna");
                 return (
@@ -995,7 +1005,7 @@ export default function HomePage() {
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none" />
                           <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/65 text-[10px] font-bold text-amber-200 border border-amber-400/30">
-                            {q.category || "Vedic Quiz"}
+                            {q.category || (language === "hi" ? "वैदिक क्विज़" : "Vedic Quiz")}
                           </span>
                         </div>
                       </div>
@@ -1004,27 +1014,22 @@ export default function HomePage() {
                         <h3 className={`text-base sm:text-lg font-black leading-snug line-clamp-2 transition-colors ${accent.titleColor}`}>
                           {titleStr}
                         </h3>
-                        <div className="text-xs text-slate-600 leading-snug space-y-0.5">
-                          {descObj.hi || descObj.en ? (
-                            <>
-                              {descObj.hi && <p className="font-semibold text-amber-900 line-clamp-2">{descObj.hi}</p>}
-                              {descObj.en && descObj.en !== descObj.hi && (
-                                <p className="line-clamp-2">{descObj.en}</p>
-                              )}
-                            </>
-                          ) : (
-                            <p className="line-clamp-2">
-                              Test your spiritual knowledge, enjoy pleasant chimes, and earn an instant verifiable certificate.
-                            </p>
-                          )}
-                        </div>
+                        <p className="text-xs text-slate-600 leading-snug line-clamp-2">
+                          {descStr}
+                        </p>
                         <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100 text-slate-600 font-semibold">
-                          <span>{qCount} Questions</span>
-                          <span className="text-sky-700 font-bold">{q.timerSeconds || 10}s per Question</span>
+                          <span>{qCount} {language === "hi" ? "प्रश्न" : "Questions"}</span>
+                          <span className="text-sky-700 font-bold">
+                            {q.timerSeconds || 10}{language === "hi" ? " सेकंड / प्रश्न" : "s per Question"}
+                          </span>
                         </div>
                         <div className="p-2 bg-slate-50 rounded-xl border border-slate-200/70 text-[11px] text-slate-700 flex items-center justify-between">
-                          <span className="font-bold text-emerald-800">Total Marks: {q.totalMarks || qCount * 10}</span>
-                          <span className="text-amber-700 font-bold">Instant Certificate</span>
+                          <span className="font-bold text-emerald-800">
+                            {language === "hi" ? `कुल अंक: ${q.totalMarks || qCount * 10}` : `Total Marks: ${q.totalMarks || qCount * 10}`}
+                          </span>
+                          <span className="text-amber-700 font-bold">
+                            {language === "hi" ? "तुरंत प्रमाण-पत्र" : "Instant Certificate"}
+                          </span>
                         </div>
                       </div>
                     </div>

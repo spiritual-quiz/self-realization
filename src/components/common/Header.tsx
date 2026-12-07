@@ -264,86 +264,41 @@ export default function Header() {
       </header>
 
       {/* =========================================================================
-          2. MOBILE HORIZONTAL NAVIGATION MENU AT THE BOTTOM (Native App Bar)
+          2. MOBILE HORIZONTAL NAVIGATION MENU AT THE BOTTOM (High-Contrast Floating Dock)
           ========================================================================= */}
-      <nav 
+      <nav
         aria-label="Mobile Bottom Horizontal Menu"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#1E293B] border-t-2 border-emerald-400/60 shadow-[0_-4px_25px_rgba(0,0,0,0.6)] py-1.5 px-1.5 flex items-center justify-around"
+        className="lg:hidden fixed bottom-2 left-2 right-2 z-[45] rounded-2xl bg-gradient-to-r from-[#064E3B] via-[#047857] to-[#065F46] border-2 border-amber-400/90 shadow-[0_-4px_24px_rgba(4,120,87,0.35),0_10px_25px_rgba(15,23,42,0.35)] px-1.5 py-1.5 backdrop-blur-md"
       >
-        {/* 1. 🏠 Home */}
-        <Link
-          href="/"
-          className={`flex flex-col items-center justify-center py-1 px-1.5 rounded-xl transition-all grow text-center ${
-            pathname === "/" 
-              ? "bg-emerald-500/25 text-emerald-300 font-black scale-105 ring-1 ring-emerald-400/50" 
-              : "text-slate-300 hover:text-white font-medium"
-          }`}
-        >
-          <Home className={`w-5 h-5 ${pathname === "/" ? "text-emerald-400 stroke-[2.5]" : "text-slate-300"}`} />
-          <span className="text-[10px] mt-0.5 leading-tight truncate">
-            {language === "hi" ? "होम" : "Home"}
-          </span>
-        </Link>
+        <div className="grid grid-cols-5 items-stretch gap-1">
+          {navigationItems.map((link) => {
+            const Icon = link.icon;
+            const isActive = link.exact
+              ? pathname === link.href
+              : pathname.startsWith(link.href);
 
-        {/* 2. 🏆 Quiz */}
-        <Link
-          href="/quiz"
-          className={`flex flex-col items-center justify-center py-1 px-1.5 rounded-xl transition-all grow text-center ${
-            pathname.startsWith("/quiz") 
-              ? "bg-emerald-500/25 text-emerald-300 font-black scale-105 ring-1 ring-emerald-400/50" 
-              : "text-slate-300 hover:text-white font-medium"
-          }`}
-        >
-          <Award className={`w-5 h-5 ${pathname.startsWith("/quiz") ? "text-emerald-400 stroke-[2.5]" : "text-slate-300"}`} />
-          <span className="text-[10px] mt-0.5 leading-tight truncate">
-            {language === "hi" ? "क्विज़" : "Quiz"}
-          </span>
-        </Link>
-
-        {/* 3. 📖 Courses */}
-        <Link
-          href="/live-classes"
-          className={`flex flex-col items-center justify-center py-1 px-1.5 rounded-xl transition-all grow text-center ${
-            pathname.startsWith("/live-classes") 
-              ? "bg-emerald-500/25 text-emerald-300 font-black scale-105 ring-1 ring-emerald-400/50" 
-              : "text-slate-300 hover:text-white font-medium"
-          }`}
-        >
-          <BookOpen className={`w-5 h-5 ${pathname.startsWith("/live-classes") ? "text-emerald-400 stroke-[2.5]" : "text-slate-300"}`} />
-          <span className="text-[10px] mt-0.5 leading-tight truncate">
-            {language === "hi" ? "पाठ्यक्रम" : "Courses"}
-          </span>
-        </Link>
-
-        {/* 4. 🎓 E-Learning */}
-        <Link
-          href="/courses"
-          className={`flex flex-col items-center justify-center py-1 px-1.5 rounded-xl transition-all grow text-center ${
-            pathname.startsWith("/courses") 
-              ? "bg-emerald-500/25 text-emerald-300 font-black scale-105 ring-1 ring-emerald-400/50" 
-              : "text-slate-300 hover:text-white font-medium"
-          }`}
-        >
-          <GraduationCap className={`w-5 h-5 ${pathname.startsWith("/courses") ? "text-emerald-400 stroke-[2.5]" : "text-slate-300"}`} />
-          <span className="text-[10px] mt-0.5 leading-tight truncate">
-            {language === "hi" ? "ई-लर्निंग" : "E-Learning"}
-          </span>
-        </Link>
-
-        {/* 5. 🧘 Live Like a Monk */}
-        <Link
-          href="/live-like-a-monk"
-          className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all grow text-center ${
-            pathname.startsWith("/live-like-a-monk") 
-              ? "bg-emerald-500/25 text-emerald-300 font-black scale-105 ring-1 ring-emerald-400/50" 
-              : "text-slate-300 hover:text-white font-medium"
-          }`}
-        >
-          <Compass className={`w-5 h-5 ${pathname.startsWith("/live-like-a-monk") ? "text-emerald-400 stroke-[2.5]" : "text-slate-300"}`} />
-          <span className="text-[10px] mt-0.5 leading-tight truncate font-bold">
-            Live Like a Monk
-          </span>
-        </Link>
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all text-center min-h-[50px] ${
+                  isActive
+                    ? "bg-white text-emerald-950 font-black shadow-md ring-2 ring-amber-300 scale-[1.03]"
+                    : "bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold"
+                }`}
+              >
+                <Icon
+                  className={`w-4 h-4 shrink-0 mb-0.5 ${
+                    isActive ? "text-emerald-700 stroke-[2.6]" : "text-amber-200 stroke-[2.2]"
+                  }`}
+                />
+                <span className="text-[10px] leading-[1.1] tracking-tight break-words line-clamp-2">
+                  {link.label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
       </nav>
     </>
   );
