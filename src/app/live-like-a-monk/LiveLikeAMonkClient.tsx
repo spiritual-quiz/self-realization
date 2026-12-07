@@ -1614,8 +1614,11 @@ export default function LiveLikeAMonkClient() {
     try {
       // 1. Save registration record directly in Firestore + local mirror for Admin dashboard visibility
       const regRecord = {
+        source: 'Live Like a Monk',
         classId: 'live-like-a-monk',
         classTitle: { en: `Live Like a Monk • ${templateParams.track}`, hi: `मठवासी जीवन • ${templateParams.track}` },
+        track: templateParams.track,
+        status: templateParams.status,
         isPaid: false,
         price: 'Free Residential Application',
         fullName: templateParams.name,
@@ -1623,6 +1626,10 @@ export default function LiveLikeAMonkClient() {
         email: templateParams.email || '',
         age: templateParams.age,
         preferredMode: templateParams.status,
+        nativePlace: templateParams.nativeAddress,
+        currentLocation: templateParams.currentAddress,
+        note: templateParams.note,
+        language: templateParams.language,
         questions: `Native: ${templateParams.nativeAddress} | Current: ${templateParams.currentAddress} | Note: ${templateParams.note}`,
         createdAt: new Date().toISOString(),
       };

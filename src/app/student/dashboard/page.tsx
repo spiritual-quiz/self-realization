@@ -20,7 +20,9 @@ import LotusAccent from "@/components/devotional/LotusAccent";
 import { LMS_COURSES } from "@/lib/coursesData";
 import { resolveImageUrlByTag, fetchImageLibraryFromFirestore } from "@/lib/imageLibrary";
 import { db } from "@/lib/firebase/client";
-import { collection, getDocs, limit, query } from "firebase/firestore";
+import { collection, getDocs, limit, query, onSnapshot } from "firebase/firestore";
+import { getDeletedQuizIds, subscribeToCatalogSync } from "@/lib/catalogSync";
+import { getCardAccent } from "@/lib/cardAccents";
 import {
   fetchEnrollmentsByEmail,
   fetchCourseProgress,
@@ -34,6 +36,7 @@ export default function StudentDashboardPage() {
   const router = useRouter();
   const [studentSession, setStudentSession] = useState<{ name: string; email: string } | null>(null);
   const [enrolledCourses, setEnrolledCourses] = useState<any[]>([]);
+  const [studentQuizzes, setStudentQuizzes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [lmsLanguages, setLmsLanguages] = useState<string[]>(() => getStoredLmsLanguages());
   const [selectedCourseLang, setSelectedCourseLang] = useState<string>("English");
@@ -130,7 +133,55 @@ export default function StudentDashboardPage() {
     const unsub = subscribeEnrollmentsByEmail(parsedSession.email, () => {
       loadStudentDashboard(parsedSession!.email);
     });
-    return () => unsub();
+
+    // Subscribe to published Quizzes so newly uploaded quizzes are visible in Student Dashboard
+    let unsubQuizzes: (() => void) | null = null;
+    try {
+      const qQuery = query(collection(db, "quizzes"), limit(100));
+      unsubQuizzes = onSnapshot(
+        qQuery,
+        (snap) => {
+          const deletedQuizIds = getDeletedQuizIds();
+          const list: any[] = [];
+          snap.forEach((d) => {
+            const data = d.data();
+            if (!deletedQuizIds.includes(d.id) && !deletedQuizIds.includes(data.id)) {
+              list.push({ ...data, id: d.id });
+            }
+          });
+          try {
+            const rawSaved = localStorage.getItem("sr_custom_quizzes");
+            if (rawSaved) {
+              const parsed = JSON.parse(rawSaved);
+              if (Array.isArray(parsed)) {
+                parsed.forEach((lq: any) => {
+                  if (!deletedQuizIds.includes(lq.id) && !list.some((q) => q.id === lq.id)) {
+                    list.push(lq);
+                  }
+                });
+              }
+            }
+          } catch (e) {}
+          list.sort((a, b) => {
+            const ta = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : new Date(a.createdAt || 0).getTime();
+            const tb = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : new Date(b.createdAt || 0).getTime();
+            return tb - ta;
+          });
+          setStudentQuizzes(list);
+        },
+        () => {}
+      );
+    } catch (e) {}
+
+    const unsubCatalog = subscribeToCatalogSync(() => {
+      loadStudentDashboard(parsedSession!.email);
+    });
+
+    return () => {
+      unsub();
+      if (unsubQuizzes) unsubQuizzes();
+      unsubCatalog();
+    };
   }, [router]);
 
   // Only expose language tabs for languages this student actually registered for
@@ -275,33 +326,34 @@ export default function StudentDashboardPage() {
             </Link>
           </div>
         ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {enrolledCourses
             .filter((c) => (c.courseLanguage || "English").toLowerCase() === selectedCourseLang.toLowerCase())
-            .map((c) => {
+            .map((c, idx) => {
             const thumbUrl =
               resolveImageUrlByTag(c.thumbnail || c.image) ||
               c.thumbnail ||
               c.image ||
               "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png";
+            const accent = getCardAccent(idx);
             return (
             <div
               key={c.id}
-              className="bg-white rounded-3xl overflow-hidden border-2 border-emerald-500/75 ring-1 ring-amber-400/40 shadow-lg shadow-emerald-950/10 hover:border-amber-500 hover:shadow-xl transition-all flex flex-col justify-between"
+              className={`bg-white rounded-2xl overflow-hidden ${accent.cardBorder} ${accent.shadow} transition-all flex flex-col justify-between group`}
             >
               <div>
-                <div className="p-1.5 bg-gradient-to-r from-emerald-600 via-amber-400 to-teal-600">
-                  <div className="relative w-full h-44 rounded-2xl bg-slate-900 overflow-hidden ring-1 ring-white/40">
+                <div className={`p-1.5 ${accent.thumbFrame}`}>
+                  <div className="relative w-full h-32 sm:h-36 rounded-xl bg-slate-900 overflow-hidden ring-1 ring-white/50">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={thumbUrl}
                       alt={typeof c.title === "object" ? (c.title[language] || c.title.en || c.title.hi) : c.title}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none" />
                     {c.enrollmentStatus !== "approved" && (
                       <span
-                        className={`absolute top-3 left-3 text-[11px] font-bold px-2.5 py-0.5 rounded-full border shadow-xs ${
+                        className={`absolute top-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded-full border shadow-xs ${
                           c.enrollmentStatus === "rejected"
                             ? "bg-rose-600 text-white border-rose-400"
                             : "bg-amber-500 text-white border-amber-300"
@@ -312,24 +364,24 @@ export default function StudentDashboardPage() {
                           : "⏳ Pending Approval"}
                       </span>
                     )}
-                    <span className="absolute bottom-2.5 right-3 text-[11px] font-bold text-white bg-black/65 px-2.5 py-0.5 rounded-md flex items-center gap-1">
+                    <span className="absolute bottom-2 right-2 text-[10px] font-bold text-white bg-black/65 px-2 py-0.5 rounded-md flex items-center gap-1">
                       <Clock className="w-3 h-3 text-emerald-300" />
                       {c.duration || "Self-Paced"}
                     </span>
                   </div>
                 </div>
 
-                <div className="p-6 pb-4 space-y-3">
-                <h3 className="text-base sm:text-lg font-black text-slate-900 line-clamp-2">
+                <div className="p-4 pb-3 space-y-2">
+                <h3 className={`text-base font-black line-clamp-2 transition-colors ${accent.titleColor}`}>
                   {typeof c.title === "object" ? (c.title[language] || c.title.en || c.title.hi) : c.title}
                 </h3>
 
-                <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                <p className="text-xs text-slate-600 line-clamp-2 leading-snug">
                   {typeof c.desc === "object" ? (c.desc[language] || c.desc.en || c.desc.hi) : c.desc}
                 </p>
 
                 {/* Progress Bar */}
-                <div className="pt-2 space-y-1.5">
+                <div className="pt-1 space-y-1">
                   <div className="flex items-center justify-between text-xs font-bold text-slate-700">
                     <span>{language === "hi" ? "प्रगति:" : "Progress:"}</span>
                     <span className="text-emerald-700 font-black">{c.progressPercent}%</span>
@@ -348,7 +400,7 @@ export default function StudentDashboardPage() {
               </div>
 
               {/* Action Button */}
-              <div className="px-6 pb-6 pt-3 border-t border-slate-100">
+              <div className="px-4 pb-4 pt-2 border-t border-slate-100">
                 {c.enrollmentStatus === "approved" ? (
                   <Link
                     href={`/courses/${c.id}`}
@@ -358,7 +410,7 @@ export default function StudentDashboardPage() {
                     <span>{c.progressPercent > 0 ? (language === "hi" ? "अध्ययन जारी रखें ▶" : "Resume Learning ▶") : (language === "hi" ? "प्रारंभ करें ▶" : "Start Course ▶")}</span>
                   </Link>
                 ) : (
-                  <div className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 text-center">
+                  <div className="w-full py-2 px-3 rounded-xl text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 text-center">
                     {c.enrollmentStatus === "rejected"
                       ? "Access Not Approved"
                       : "Waiting for Admin Approval"}
@@ -368,6 +420,88 @@ export default function StudentDashboardPage() {
             </div>
           )})}
         </div>
+        )}
+      </div>
+
+      {/* Published Quizzes Section (Visible Directly in Student Dashboard) */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-lg sm:text-xl font-black text-slate-900 flex items-center gap-2">
+            <Award className="w-5 h-5 text-amber-600" />
+            <span>{language === "hi" ? "उपलब्ध वैदिक प्रश्नोत्तरी" : "Available Vedic Quizzes"}</span>
+          </h2>
+          <Link
+            href="/quiz"
+            className="text-xs font-bold text-amber-700 hover:text-amber-900 flex items-center gap-1"
+          >
+            <span>{language === "hi" ? "सभी क्विज़ देखें" : "View All Quizzes"}</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        {studentQuizzes.length === 0 ? (
+          <div className="bg-white rounded-2xl p-6 border border-slate-200 text-center text-xs text-slate-500">
+            {language === "hi" ? "वर्तमान में कोई क्विज़ उपलब्ध नहीं है।" : "No quizzes uploaded yet."}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {studentQuizzes.map((q, idx) => {
+              const titleStr = typeof q.title === "object" ? (q.title[language] || q.title.en || q.title.hi) : (q.title || "Vedic Quiz");
+              const descStr = q.description
+                ? (typeof q.description === "object" ? (q.description[language] || q.description.en || q.description.hi) : q.description)
+                : "Test your spiritual knowledge and earn an instant verifiable certificate.";
+              const questionsCount = q.questionCount || q.questions?.length || 10;
+              const imgUrl = resolveImageUrlByTag(q.image || q.imageUrl || "krishna");
+              const accent = getCardAccent(idx);
+
+              return (
+                <div
+                  key={q.id}
+                  className={`bg-white rounded-2xl overflow-hidden ${accent.cardBorder} ${accent.shadow} transition-all flex flex-col justify-between group`}
+                >
+                  <div>
+                    <div className={`p-1.5 ${accent.thumbFrame}`}>
+                      <div className="relative w-full h-32 sm:h-36 rounded-xl bg-slate-900 overflow-hidden ring-1 ring-white/50">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={imgUrl}
+                          alt={titleStr}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none" />
+                        <span className="absolute bottom-2 right-2 text-[10px] font-bold text-amber-200 bg-black/65 px-2 py-0.5 rounded-md border border-amber-400/30">
+                          {q.category || "Vedic Quiz"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-4 pb-3 space-y-1.5">
+                      <h3 className={`text-base font-black line-clamp-2 transition-colors ${accent.titleColor}`}>
+                        {titleStr}
+                      </h3>
+                      <p className="text-xs text-slate-600 line-clamp-2 leading-snug">
+                        {descStr}
+                      </p>
+                      <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100 text-slate-600 font-semibold">
+                        <span>{questionsCount} Questions</span>
+                        <span className="text-emerald-700 font-bold">Total Marks: {q.totalMarks || questionsCount * 10}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="px-4 pb-4 pt-2 border-t border-slate-100">
+                    <Link
+                      href={`/quiz/play?id=${q.id}`}
+                      className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-amber-600 via-orange-500 to-amber-600 hover:from-emerald-600 hover:to-teal-600 shadow-md shadow-amber-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <span>{language === "hi" ? "क्विज़ खेलें" : "Start Quiz Play"}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
 

@@ -9,6 +9,7 @@ import { db } from "@/lib/firebase/client";
 import { collection, getDocs, onSnapshot } from "firebase/firestore";
 import { subscribeToCatalogSync } from "@/lib/catalogSync";
 import { resolveImageUrlByTag, fetchImageLibraryFromFirestore } from "@/lib/imageLibrary";
+import { getCardAccent } from "@/lib/cardAccents";
 
 // Zero hardcoded classes: 100% database-driven from Firestore
 const INITIAL_CLASSES: ClassItem[] = [];
@@ -123,23 +124,22 @@ export default function LiveClassesPage() {
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6">
       
       {/* Page Title & Sacred Intro */}
-      <div className="text-center max-w-3xl mx-auto space-y-4">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold border border-amber-300">
-          <Sparkles className="w-4 h-4 text-amber-600" />
+      <div className="text-center max-w-3xl mx-auto space-y-2">
+        <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold border border-amber-300">
+          <Sparkles className="w-3.5 h-3.5 text-amber-600" />
           <span>{language === "hi" ? "आध्यात्मिक ज्ञान सत्र" : "Live Interactive Wisdom Sessions"}</span>
         </div>
-        <h1 className="text-3xl sm:text-5xl font-black text-gray-900 tracking-tight">
+        <h1 className="text-2xl sm:text-4xl font-black text-gray-900 tracking-tight">
           {t.nav.classes}
         </h1>
-        <p className="text-base sm:text-lg text-gray-600 leading-relaxed">
+        <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
           {language === "hi" 
             ? "भगवद्गीता के शाश्वत सूत्रों को अपने दैनिक जीवन में उतारने के लिए हमारे साप्ताहिक निःशुल्क और विशेष गहन सत्रों में भाग लें।"
             : "Connect directly with experienced teachers, ask questions in real time, and cultivate a steady spiritual lifestyle."}
         </p>
-        <LotusAccent className="my-2" />
       </div>
 
       {/* Filter Tabs */}
@@ -181,17 +181,19 @@ export default function LiveClassesPage() {
         </div>
       </div>
 
-      {/* Courses Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        {filteredClasses.map((item) => (
+      {/* Courses Cards Grid (Compact & Distinct Colored Borders) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {filteredClasses.map((item, idx) => {
+          const accent = getCardAccent(idx);
+          return (
           <div
             key={item.id}
-            className="bg-gradient-to-b from-white via-white to-emerald-50/25 rounded-2xl border-2 border-emerald-500/75 ring-1 ring-amber-400/40 shadow-lg shadow-emerald-950/10 hover:shadow-2xl hover:border-amber-500 transition-all duration-300 flex flex-col justify-between overflow-hidden group"
+            className={`bg-white rounded-2xl ${accent.cardBorder} ${accent.shadow} transition-all duration-300 flex flex-col justify-between overflow-hidden group`}
           >
             <div>
-              {/* 1. Header Image Banner with Highlighted Gradient Frame Border */}
-              <div className="p-1.5 bg-gradient-to-r from-emerald-600 via-amber-400 to-teal-600">
-                <div className="relative w-full h-48 sm:h-52 rounded-xl bg-gradient-to-br from-slate-950 via-teal-950 to-stone-900 overflow-hidden ring-1 ring-white/40">
+              {/* 1. Compact Header Image Banner with Distinct Colored Highlight Frame */}
+              <div className={`p-1.5 ${accent.thumbFrame}`}>
+                <div className="relative w-full h-32 sm:h-36 rounded-xl bg-gradient-to-br from-slate-950 via-teal-950 to-stone-900 overflow-hidden ring-1 ring-white/50">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={
@@ -202,34 +204,34 @@ export default function LiveClassesPage() {
                     alt={item.title.en || item.title.hi}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20 pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
                 </div>
               </div>
 
-              {/* 2. Card Content Body */}
-              <div className="p-5 sm:p-6 space-y-3">
+              {/* 2. Compact Card Content Body */}
+              <div className="p-3.5 sm:p-4 space-y-2">
                 
                 {/* Course Title (English + Hindi) */}
                 <div>
-                  <h3 className="text-base sm:text-lg font-black text-slate-900 leading-snug group-hover:text-emerald-700 transition-colors">
+                  <h3 className={`text-base font-black leading-snug transition-colors ${accent.titleColor}`}>
                     {item.title.en || item.title.hi}
                   </h3>
                   {item.title.hi && item.title.hi.trim() !== (item.title.en || "").trim() && (
-                    <p className="text-xs sm:text-sm font-bold text-amber-800 mt-0.5">
+                    <p className="text-xs font-bold text-amber-800 mt-0.5">
                       {item.title.hi}
                     </p>
                   )}
                 </div>
 
                 {/* Short Description */}
-                <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                <p className="text-xs text-slate-600 line-clamp-2 leading-snug">
                   {item.description && (item.description.en || item.description.hi)
                     ? (item.description[language] || item.description.en || item.description.hi)
                     : "A detailed study of Vedic philosophy, devotional lifestyle, and Bhagavad-gita wisdom."}
                 </p>
 
                 {/* Speaker & Paid/Free Badge */}
-                <div className="flex items-center justify-between gap-2 pt-1">
+                <div className="flex items-center justify-between gap-2 pt-0.5">
                   <p className="text-xs font-bold text-slate-800 truncate">
                     By {item.instructor}
                   </p>
@@ -245,9 +247,9 @@ export default function LiveClassesPage() {
                 </div>
 
                 {/* Timing & Start Date Row */}
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1 border-t border-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] pt-1 border-t border-slate-100">
                   <span className="text-slate-600 font-semibold flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <Clock className="w-3 h-3 text-amber-600 shrink-0" />
                     <span>{item.time || item.hours || "Weekly Session"}</span>
                   </span>
                   <span className="text-sky-700 font-bold">Start date - {item.date}</span>
@@ -255,19 +257,19 @@ export default function LiveClassesPage() {
 
                 {/* Certificate Badge (only when enabled in Admin) */}
                 {item.isCertificate !== false && (
-                  <div className="flex items-center gap-1.5 text-xs text-amber-600 font-semibold">
-                    <Award className="w-4 h-4 text-amber-500" />
+                  <div className="flex items-center gap-1.5 text-[11px] text-amber-600 font-semibold">
+                    <Award className="w-3.5 h-3.5 text-amber-500" />
                     <span>Certificate Course</span>
                   </div>
                 )}
 
                 {/* Venue & Room Details */}
-                <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70 text-[11px] text-slate-700 space-y-1">
+                <div className="p-2 bg-slate-50 rounded-xl border border-slate-200/70 text-[11px] text-slate-700 space-y-0.5">
                   <div className="flex items-center gap-1.5 font-bold text-emerald-800">
-                    <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <MapPin className="w-3 h-3 text-emerald-600 shrink-0" />
                     <span>{item.venue || "Main Temple Hall"}</span>
                   </div>
-                  <div className="flex items-center justify-between text-slate-500 pl-5">
+                  <div className="flex items-center justify-between text-slate-500 pl-4">
                     <span>Room: <strong>{item.roomNumber || "TBD"}</strong></span>
                     <span>Mode: <strong>{item.mode?.trim().toLowerCase() === "both" ? "Online and Offline" : item.mode}</strong></span>
                   </div>
@@ -277,19 +279,20 @@ export default function LiveClassesPage() {
             </div>
 
             {/* 3. Highlighted Enroll Action Button */}
-            <div className="p-5 sm:p-6 pt-0">
+            <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-0">
               <button
                 type="button"
                 onClick={() => setSelectedClass(item)}
-                className="w-full py-3 px-4 rounded-xl text-sm font-black text-white bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-amber-500 hover:via-orange-500 hover:to-amber-600 shadow-lg shadow-emerald-600/30 hover:shadow-amber-500/35 ring-2 ring-emerald-400/40 hover:ring-amber-300 transition-all duration-300 transform hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer text-center"
+                className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-amber-500 hover:via-orange-500 hover:to-amber-600 shadow-md shadow-emerald-600/25 ring-1 ring-emerald-400/40 transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer text-center"
               >
-                <Sparkles className="w-4 h-4 text-amber-200 shrink-0" />
+                <Sparkles className="w-3.5 h-3.5 text-amber-200 shrink-0" />
                 <span>Enroll Now</span>
-                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
               </button>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Registration Modal connected to Firestore */}

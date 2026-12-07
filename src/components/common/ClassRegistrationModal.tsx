@@ -67,8 +67,11 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
 
     try {
       const regRecord = {
+        source: "Courses / Live Class",
         classId: classItem.id,
         classTitle: classItem.title,
+        courseVenue: classItem.venue || "",
+        courseRoom: classItem.roomNumber || "",
         isPaid: classItem.isPaid,
         price: classItem.price || "Free",
         fullName,

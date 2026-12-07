@@ -101,7 +101,7 @@ export function parseCSVToQuestions(csvText: string): { questions: ParsedQuizQue
         correctAnswer: answer,
         explanation: { hi: expHi || expEn, en: expEn || expHi },
         points: parseInt(rawPoints, 10) || 10,
-        imageUrl: imageUrl.trim() || undefined,
+        ...(imageUrl && imageUrl.trim() ? { imageUrl: imageUrl.trim() } : {}),
       });
     }
 

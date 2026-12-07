@@ -183,6 +183,7 @@ export default function AdminDashboardPage() {
     return [];
   });
   const [inquiries, setInquiries] = useState<any[]>([]);
+  const [seekerSourceFilter, setSeekerSourceFilter] = useState<"all" | "monk" | "courses" | "quiz">("all");
 
   // Quiz Attendees State (Loaded from Firestore & local cache)
   const [quizAttendees, setQuizAttendees] = useState<any[]>(() => {
@@ -637,6 +638,9 @@ export default function AdminDashboardPage() {
             combined.push(lr);
           }
         });
+        combined.sort(
+          (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+        );
         setRegistrations(combined);
         localStorage.setItem("sr_class_registrations", JSON.stringify(combined));
       } catch (e) {
@@ -1486,19 +1490,25 @@ export default function AdminDashboardPage() {
     if (parsedQuestions.length === 0) return;
     setUploading(true);
 
-    const quizData = {
-      title: { en: quizTitleEn, hi: quizTitleHi },
-      category,
-      timerSeconds,
-      bgMusicUrl,
-      bgMusicVolume,
-      correctSoundUrl,
-      wrongSoundUrl,
-      questionCount: parsedQuestions.length,
-      totalMarks: parsedQuestions.reduce((a, b) => a + b.points, 0),
-      questions: parsedQuestions,
-      createdAt: new Date().toISOString(),
-    };
+    // Strip any undefined fields recursively so Firestore addDoc never rejects the document
+    const sanitizedQuestions = JSON.parse(JSON.stringify(parsedQuestions));
+
+    const quizData = JSON.parse(
+      JSON.stringify({
+        title: { en: quizTitleEn, hi: quizTitleHi },
+        category: category || "Bhagavad-gita",
+        timerSeconds: Number(timerSeconds) || 10,
+        bgMusicUrl: bgMusicUrl || "/audio/bg-music.mp3",
+        bgMusicVolume: Number(bgMusicVolume) ?? 0.35,
+        correctSoundUrl: correctSoundUrl || "/audio/correct.mp3",
+        wrongSoundUrl: wrongSoundUrl || "/audio/wrong.mp3",
+        questionCount: sanitizedQuestions.length,
+        totalMarks: sanitizedQuestions.reduce((a: number, b: any) => a + (b.points || 10), 0),
+        questions: sanitizedQuestions,
+        isPublished: true,
+        createdAt: new Date().toISOString(),
+      })
+    );
 
     try {
       const docRef = await addDoc(collection(db, "quizzes"), quizData);
@@ -1509,6 +1519,7 @@ export default function AdminDashboardPage() {
       setUploadSuccess(true);
       broadcastCatalogChange("quizzes", "save", docRef.id);
     } catch (error) {
+      console.error("Failed to publish quiz to Firestore:", error);
       const mockId = `quiz-${Date.now()}`;
       const newQuiz = { id: mockId, ...quizData };
       const updated = [newQuiz, ...customQuizzes];
@@ -3081,10 +3092,10 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
 
-                  {/* Volume Slider */}
-                  <div className="pt-2 flex items-center gap-3">
+                  {/* Volume Slider (Background Music Only — Right & Wrong SFX stay full volume) */}
+                  <div className="pt-2 flex flex-wrap items-center gap-3">
                     <Volume2 className="w-4 h-4 text-amber-700 shrink-0" />
-                    <span className="text-xs font-bold text-gray-700 shrink-0">Music Volume:</span>
+                    <span className="text-xs font-bold text-gray-700 shrink-0">Background Music Volume:</span>
                     <input
                       type="range"
                       min="0"
@@ -3095,6 +3106,7 @@ export default function AdminDashboardPage() {
                       className="w-36 accent-amber-600"
                     />
                     <span className="text-xs font-black text-amber-900">{Math.round(bgMusicVolume * 100)}%</span>
+                    <span className="text-[11px] text-gray-500">(Affects only background music — Right &amp; Wrong sounds always play cleanly at full volume)</span>
                   </div>
                 </div>
 
@@ -3632,99 +3644,277 @@ export default function AdminDashboardPage() {
           )}
 
           {/* =========================================================================
-              TAB 5: REGISTRATIONS
+              TAB 5: SEEKER REGISTRATIONS (Live Like a Monk, Courses, Post-Quiz)
               ========================================================================= */}
           {activeTab === "classes" && (
-            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-amber-200 shadow-sm space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-                <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                  <Calendar className="w-5 h-5 text-amber-600" />
-                  <span>Seeker Class & Quiz Registrations</span>
-                </h2>
-                <span className="text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-full">
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-amber-200 shadow-sm space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
+                <div>
+                  <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                    <Calendar className="w-5 h-5 text-amber-600" />
+                    <span>Seeker Registrations</span>
+                  </h2>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Captures all seekers who registered through Live Like a Monk, Courses (/live-classes), or Post-Quiz Free Classes.
+                  </p>
+                </div>
+                <span className="text-xs font-bold text-amber-800 bg-amber-100 px-3 py-1 rounded-full self-start sm:self-auto">
                   Total: {registrations.length}
                 </span>
               </div>
 
-              {registrations.length === 0 ? (
-                <p className="text-xs text-gray-500 italic p-4 bg-amber-50/50 rounded-xl">No registrations recorded yet.</p>
-              ) : (
-                <div className="space-y-4">
-                  {registrations.map((reg) => {
-                    const cleanPhone = (reg.phone || reg.whatsapp || "").replace(/\D/g, "");
-                    const isQuiz = Boolean(reg.quizTitle || reg.source === "Vedic Quiz Challenge");
-                    return (
-                      <div key={reg.id} className="p-5 rounded-2xl border border-amber-200/80 space-y-2.5 bg-gradient-to-br from-white to-amber-50/40 shadow-xs hover:border-amber-300 transition-all">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <div className="flex items-center gap-2">
-                            <span className="font-black text-gray-900 text-base">{reg.fullName || reg.name}</span>
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                              isQuiz ? "bg-amber-100 text-amber-900 border border-amber-300" : "bg-purple-100 text-purple-900 border border-purple-200"
-                            }`}>
-                              {isQuiz ? "🏆 Vedic Quiz" : "📅 Live Class"}
-                            </span>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-                              {reg.preferredMode || reg.classMode || "Online Zoom"}
-                            </span>
-                          </div>
+              {(() => {
+                const classifyReg = (reg: any) => {
+                  const rawTitle =
+                    typeof reg.classTitle === "object"
+                      ? `${reg.classTitle.en || ""} ${reg.classTitle.hi || ""}`
+                      : String(reg.classTitle || "");
+                  if (
+                    reg.source === "Live Like a Monk" ||
+                    reg.classId === "live-like-a-monk" ||
+                    rawTitle.toLowerCase().includes("live like a monk")
+                  ) {
+                    return "monk" as const;
+                  }
+                  if (reg.quizTitle || reg.source === "Vedic Quiz Challenge") {
+                    return "quiz" as const;
+                  }
+                  return "courses" as const;
+                };
 
-                          {/* Delete Button (User Requirement 2) */}
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteRegistration(reg.id)}
-                            className="text-xs font-bold text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1 rounded-xl transition-colors cursor-pointer flex items-center gap-1"
-                          >
-                            <span>Delete</span>
-                          </button>
-                        </div>
+                const parseMonkFields = (reg: any) => {
+                  const q = String(reg.questions || "");
+                  let nativeAddr = reg.nativePlace || "";
+                  let currentAddr = reg.currentLocation || "";
+                  let noteText = reg.note || "";
+                  if (!nativeAddr || !currentAddr || !noteText) {
+                    const nativeMatch = q.match(/Native:\s*([^|]*)/i);
+                    const currentMatch = q.match(/Current:\s*([^|]*)/i);
+                    const noteMatch = q.match(/Note:\s*(.*)$/i);
+                    if (!nativeAddr && nativeMatch) nativeAddr = nativeMatch[1].trim();
+                    if (!currentAddr && currentMatch) currentAddr = currentMatch[1].trim();
+                    if (!noteText && noteMatch) noteText = noteMatch[1].trim();
+                  }
+                  if (!noteText && q && !q.includes("Native:") && !q.includes("Current:")) {
+                    noteText = q;
+                  }
+                  return { nativeAddr, currentAddr, noteText };
+                };
 
-                        {/* Contact details */}
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-700">
-                          {reg.whatsapp || reg.phone ? (
-                            <a 
-                              href={`https://wa.me/91${cleanPhone.slice(-10)}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-emerald-700 hover:text-emerald-800 font-bold flex items-center gap-1 underline underline-offset-2"
+                const monkCount = registrations.filter((r) => classifyReg(r) === "monk").length;
+                const coursesCount = registrations.filter((r) => classifyReg(r) === "courses").length;
+                const quizCount = registrations.filter((r) => classifyReg(r) === "quiz").length;
+
+                const visibleRegistrations = registrations.filter((r) =>
+                  seekerSourceFilter === "all" ? true : classifyReg(r) === seekerSourceFilter
+                );
+
+                return (
+                  <div className="space-y-4">
+                    {/* Source Filter Tabs */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {[
+                        { id: "all", label: `All (${registrations.length})` },
+                        { id: "monk", label: `🧘 Live Like a Monk (${monkCount})` },
+                        { id: "courses", label: `📖 Courses (${coursesCount})` },
+                        { id: "quiz", label: `🏆 Post-Quiz (${quizCount})` },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setSeekerSourceFilter(tab.id as any)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-all ${
+                            seekerSourceFilter === tab.id
+                              ? "bg-amber-600 text-white border-amber-600 shadow-xs"
+                              : "bg-stone-50 text-gray-700 border-gray-200 hover:bg-amber-50"
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {visibleRegistrations.length === 0 ? (
+                      <p className="text-xs text-gray-500 italic p-4 bg-amber-50/50 rounded-xl">
+                        No registrations recorded for this category yet.
+                      </p>
+                    ) : (
+                      <div className="space-y-4">
+                        {visibleRegistrations.map((reg) => {
+                          const srcKind = classifyReg(reg);
+                          const cleanPhone = (reg.phone || reg.whatsapp || "").replace(/\D/g, "");
+                          const { nativeAddr, currentAddr, noteText } = parseMonkFields(reg);
+                          const targetLabel =
+                            typeof reg.classTitle === "object"
+                              ? reg.classTitle.en || reg.classTitle.hi
+                              : reg.classTitle || reg.track || reg.quizTitle || "Free Devotional Sessions";
+
+                          const sourceMeta =
+                            srcKind === "monk"
+                              ? {
+                                  bannerBg: "bg-orange-600 text-white",
+                                  cardBorder: "border-2 border-orange-300 bg-gradient-to-br from-white to-orange-50/40",
+                                  titleText: "🧘 Registered From: Live Like a Monk",
+                                }
+                              : srcKind === "quiz"
+                              ? {
+                                  bannerBg: "bg-purple-700 text-white",
+                                  cardBorder: "border-2 border-purple-300 bg-gradient-to-br from-white to-purple-50/30",
+                                  titleText: "🏆 Registered From: Vedic Quiz Free-Class",
+                                }
+                              : {
+                                  bannerBg: "bg-emerald-700 text-white",
+                                  cardBorder: "border-2 border-emerald-300 bg-gradient-to-br from-white to-emerald-50/30",
+                                  titleText: "📖 Registered From: Courses / Live Class",
+                                };
+
+                          return (
+                            <div
+                              key={reg.id}
+                              className={`rounded-2xl overflow-hidden shadow-xs transition-all ${sourceMeta.cardBorder}`}
                             >
-                              <span>📱 WhatsApp: {reg.phone || reg.whatsapp}</span>
-                            </a>
-                          ) : null}
-                          {reg.email && <span>✉️ {reg.email}</span>}
-                          {reg.age && <span>🎂 Age: {reg.age} yrs</span>}
-                          {reg.gender && <span>👤 Gender: {reg.gender}</span>}
-                          {reg.occupation && <span>💼 {reg.occupation}</span>}
-                        </div>
+                              {/* Prominent Top Source Header */}
+                              <div className={`px-4 py-2 flex flex-wrap items-center justify-between gap-2 ${sourceMeta.bannerBg}`}>
+                                <span className="text-xs font-black tracking-wide">
+                                  {sourceMeta.titleText}
+                                </span>
+                                <div className="flex items-center gap-2">
+                                  {reg.createdAt && (
+                                    <span className="text-[11px] font-semibold opacity-90">
+                                      {new Date(reg.createdAt).toLocaleDateString("en-IN", {
+                                        day: "numeric",
+                                        month: "short",
+                                        year: "numeric",
+                                        hour: "2-digit",
+                                        minute: "2-digit",
+                                      })}
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteRegistration(reg.id)}
+                                    className="text-[11px] font-bold bg-white/20 hover:bg-rose-600 text-white px-2.5 py-0.5 rounded-lg transition-colors cursor-pointer"
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
+                              </div>
 
-                        {/* Residence and Native Place */}
-                        {(reg.currentLocation || reg.nativePlace) && (
-                          <div className="text-xs text-stone-600 flex flex-wrap gap-x-3 bg-white p-2 rounded-xl border border-gray-100">
-                            {reg.currentLocation && <span>📍 Current: {reg.currentLocation}</span>}
-                            {reg.nativePlace && <span>🏡 Native: {reg.nativePlace}</span>}
-                          </div>
-                        )}
+                              {/* Complete Details Grid */}
+                              <div className="p-4 sm:p-5 space-y-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <h3 className="font-black text-gray-900 text-base">
+                                    {reg.fullName || reg.name || "Unnamed Seeker"}
+                                  </h3>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {(reg.status || reg.occupation || reg.preferredMode || reg.classMode) && (
+                                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-950 border border-amber-300">
+                                        {reg.status || reg.occupation || reg.preferredMode || reg.classMode}
+                                      </span>
+                                    )}
+                                    {reg.price && (
+                                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-800 border border-slate-200">
+                                        {reg.price}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
 
-                        {/* Target Course / Quiz Details */}
-                        <div className="flex flex-wrap items-center justify-between text-xs pt-1 border-t border-gray-100">
-                          <p className="text-amber-950 font-bold">
-                            Target: {typeof reg.classTitle === "object" ? (reg.classTitle.en || reg.classTitle.hi) : (reg.classTitle || reg.quizTitle || "Free Devotional Sessions")}
-                          </p>
-                          {reg.score && (
-                            <span className="font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                              Score: {reg.score}
-                            </span>
-                          )}
-                          {reg.createdAt && (
-                            <span className="text-[10px] text-gray-400">
-                              {new Date(reg.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
-                            </span>
-                          )}
-                        </div>
+                                {/* All Contact, Personal, Course/Track Fields */}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs bg-white/90 p-3 rounded-xl border border-gray-200/80">
+                                  <div>
+                                    <span className="font-bold text-gray-500 block text-[10px] uppercase">Mobile / WhatsApp</span>
+                                    {reg.whatsapp || reg.phone ? (
+                                      <a
+                                        href={`https://wa.me/91${cleanPhone.slice(-10)}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="text-emerald-700 hover:text-emerald-900 font-black underline underline-offset-2"
+                                      >
+                                        {reg.phone || reg.whatsapp}
+                                      </a>
+                                    ) : (
+                                      <span className="text-gray-400">Not provided</span>
+                                    )}
+                                  </div>
+
+                                  <div>
+                                    <span className="font-bold text-gray-500 block text-[10px] uppercase">Email Address</span>
+                                    <span className="font-semibold text-gray-800 break-all">
+                                      {reg.email || "Not provided"}
+                                    </span>
+                                  </div>
+
+                                  <div>
+                                    <span className="font-bold text-gray-500 block text-[10px] uppercase">Age &amp; Gender</span>
+                                    <span className="font-semibold text-gray-800">
+                                      {reg.age ? `${reg.age} yrs` : "N/A"}
+                                      {reg.gender ? ` • ${reg.gender}` : ""}
+                                    </span>
+                                  </div>
+
+                                  <div>
+                                    <span className="font-bold text-gray-500 block text-[10px] uppercase">Course / Track / Quiz</span>
+                                    <span className="font-bold text-amber-950">{targetLabel}</span>
+                                  </div>
+
+                                  <div>
+                                    <span className="font-bold text-gray-500 block text-[10px] uppercase">Status / Occupation / Mode</span>
+                                    <span className="font-semibold text-gray-800">
+                                      {[reg.status, reg.occupation, reg.preferredMode || reg.classMode]
+                                        .filter((v, i, arr) => v && arr.indexOf(v) === i)
+                                        .join(" • ") || "N/A"}
+                                    </span>
+                                  </div>
+
+                                  {(reg.courseVenue || reg.courseRoom || reg.score || reg.language) && (
+                                    <div>
+                                      <span className="font-bold text-gray-500 block text-[10px] uppercase">
+                                        {reg.score ? "Quiz Score" : reg.courseVenue ? "Venue & Room" : "Language"}
+                                      </span>
+                                      <span className="font-bold text-emerald-800">
+                                        {reg.score
+                                          ? `Score: ${reg.score}`
+                                          : reg.courseVenue
+                                          ? `${reg.courseVenue}${reg.courseRoom ? ` • ${reg.courseRoom}` : ""}`
+                                          : reg.language}
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
+
+                                {/* Residence, Native Address, Notes */}
+                                {(currentAddr || nativeAddr || noteText) && (
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+                                    {currentAddr && (
+                                      <div className="bg-white p-2.5 rounded-xl border border-gray-200/80">
+                                        <span className="font-bold text-gray-500 block text-[10px] uppercase">📍 Current Residence / Address</span>
+                                        <span className="text-gray-800 font-medium">{currentAddr}</span>
+                                      </div>
+                                    )}
+                                    {nativeAddr && (
+                                      <div className="bg-white p-2.5 rounded-xl border border-gray-200/80">
+                                        <span className="font-bold text-gray-500 block text-[10px] uppercase">🏡 Native Address / Hometown</span>
+                                        <span className="text-gray-800 font-medium">{nativeAddr}</span>
+                                      </div>
+                                    )}
+                                    {noteText && (
+                                      <div className="md:col-span-2 bg-amber-50/70 p-2.5 rounded-xl border border-amber-200/70">
+                                        <span className="font-bold text-amber-900 block text-[10px] uppercase">✍️ Questions / Spiritual Notes</span>
+                                        <span className="text-gray-800 font-medium">{noteText}</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
 
@@ -4766,18 +4956,21 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
-            {/* Volume Control */}
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-xs font-bold text-gray-700">Volume: {Math.round(editBgMusicVolume * 100)}%</span>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.05"
-                value={editBgMusicVolume}
-                onChange={(e) => setEditBgMusicVolume(parseFloat(e.target.value))}
-                className="w-48 accent-amber-600"
-              />
+            {/* Volume Control (BGM Only) */}
+            <div className="space-y-1 pt-1">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-gray-700">Background Music Volume: {Math.round(editBgMusicVolume * 100)}%</span>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={editBgMusicVolume}
+                  onChange={(e) => setEditBgMusicVolume(parseFloat(e.target.value))}
+                  className="w-48 accent-amber-600"
+                />
+              </div>
+              <p className="text-[10px] text-gray-500">Applies only to background music; Right &amp; Wrong answer sounds play at full volume.</p>
             </div>
 
             </div>

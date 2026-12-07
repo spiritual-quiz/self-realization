@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { HelpCircle, Award, Sparkles, Volume2, ShieldCheck, ArrowRight, Upload, BookOpen } from "lucide-react";
 import LotusAccent from "@/components/devotional/LotusAccent";
-import { resolveImageUrlByTag } from "@/lib/imageLibrary";
+import { resolveImageUrlByTag, fetchImageLibraryFromFirestore } from "@/lib/imageLibrary";
 import { db } from "@/lib/firebase/client";
 import { collection, getDocs, query, limit, onSnapshot } from "firebase/firestore";
 import { subscribeToCatalogSync, getDeletedQuizIds } from "@/lib/catalogSync";
+import { getCardAccent } from "@/lib/cardAccents";
 
 export default function QuizOverviewPage() {
   const { t, language } = useLanguage();
@@ -29,10 +30,11 @@ export default function QuizOverviewPage() {
   });
 
   useEffect(() => {
+    fetchImageLibraryFromFirestore().catch(() => {});
     let unsubSnapshot: (() => void) | null = null;
 
     try {
-      const q = query(collection(db, "quizzes"), limit(50));
+      const q = query(collection(db, "quizzes"), limit(100));
       unsubSnapshot = onSnapshot(q, (snap) => {
         const deletedQuizIds = getDeletedQuizIds();
         let list: any[] = [];
@@ -61,7 +63,13 @@ export default function QuizOverviewPage() {
           } catch (e) {}
         }
 
-        const finalList = list.filter((q) => !deletedQuizIds.includes(q.id));
+        const finalList = list
+          .filter((q) => !deletedQuizIds.includes(q.id))
+          .sort((a, b) => {
+            const ta = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : new Date(a.createdAt || 0).getTime();
+            const tb = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : new Date(b.createdAt || 0).getTime();
+            return tb - ta;
+          });
         setCustomQuizzes(finalList);
       }, (err) => {
         console.warn("Firestore quiz onSnapshot notice:", err);
@@ -93,28 +101,27 @@ export default function QuizOverviewPage() {
   const defaultQuizzes: any[] = [];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6">
       
       {/* Title */}
-      <div className="text-center max-w-3xl mx-auto space-y-4">
-        <span className="text-xs font-bold uppercase tracking-wider text-amber-700 bg-amber-100/80 px-3 py-1 rounded-full border border-amber-300">
+      <div className="text-center max-w-3xl mx-auto space-y-2">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 bg-amber-100/80 px-3 py-0.5 rounded-full border border-amber-300">
           {language === "hi" ? "सार्वजनिक प्रश्नोत्तरी मंच" : "Interactive Public Quizzes"}
         </span>
-        <h1 className="text-3xl sm:text-5xl font-black text-gray-900 tracking-tight">
+        <h1 className="text-2xl sm:text-4xl font-black text-gray-900 tracking-tight">
           {t.nav.quizzes}
         </h1>
-        <p className="text-base sm:text-lg text-gray-600 leading-relaxed">
+        <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
           {language === "hi"
             ? "बिना किसी लॉगिन या पासवर्ड के तुरंत खेलें। 4 पेस्टल कार्ड, पुष्प-वर्षा, मधुर ध्वनि एवं तुरंत डाउनलोड होने वाला प्रमाण-पत्र!"
             : "Play immediately without login or password. Enjoy pastel answer cards, falling petals, pleasant chimes, and instant downloadable certificates."}
         </p>
-        <LotusAccent className="my-2" />
       </div>
 
-      {/* Quizzes Grid (Matching Exact Uploaded Reference Design) */}
-      <div className="space-y-6">
+      {/* Quizzes Grid (Compact Sizing + Distinct Multi-Color Borders) */}
+      <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl sm:text-2xl font-black text-gray-900 flex items-center gap-2">
+          <h2 className="text-lg sm:text-xl font-black text-gray-900 flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-amber-600" />
             <span>{language === "hi" ? "उपलब्ध वैदिक प्रश्नोत्तरी" : "Featured Spiritual Quizzes"}</span>
           </h2>
@@ -124,54 +131,57 @@ export default function QuizOverviewPage() {
         </div>
 
         {customQuizzes.length === 0 ? (
-          <div className="text-center py-12 bg-white rounded-2xl border border-slate-200">
+          <div className="text-center py-10 bg-white rounded-2xl border border-slate-200">
             <p className="text-sm text-gray-500">
               {language === "hi" ? "वर्तमान में कोई प्रश्नोत्तरी उपलब्ध नहीं है।" : "No quizzes available at the moment."}
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-            {customQuizzes.map((q: any) => {
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {customQuizzes.map((q: any, idx: number) => {
               const titleStr = typeof q.title === "object" ? (q.title[language] || q.title.en || q.title.hi) : q.title;
               const descStr = q.description ? (typeof q.description === "object" ? (q.description[language] || q.description.en) : q.description) : "Test your spiritual intellect, earn marks, and receive an official verifiable devotional certificate.";
               const questionsCount = q.questionCount || q.questions?.length || q.questions || 10;
               const imgUrl = resolveImageUrlByTag(q.image || q.imageUrl || "krishna");
+              const accent = getCardAccent(idx);
 
               return (
                 <div
                   key={q.id}
-                  className="bg-gradient-to-b from-white via-white to-amber-50/20 rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-2xl hover:border-amber-400/80 transition-all duration-300 flex flex-col justify-between overflow-hidden group"
+                  className={`bg-white rounded-2xl ${accent.cardBorder} ${accent.shadow} transition-all duration-300 flex flex-col justify-between overflow-hidden group`}
                 >
                   <div>
-                    {/* 1. Header Image Banner (Aspect 16:9 like reference) */}
-                    <div className="relative w-full h-48 sm:h-52 bg-gradient-to-br from-amber-950 via-stone-900 to-indigo-950 overflow-hidden">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={imgUrl}
-                        alt={titleStr}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20 pointer-events-none" />
-                      <div className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/60 backdrop-blur-xs text-[10px] font-bold text-amber-300 border border-amber-400/30 uppercase tracking-wider shadow-sm">
-                        Vedic Quiz Arena
+                    {/* 1. Compact Header Image Banner with Distinct Colored Highlight Frame */}
+                    <div className={`p-1.5 ${accent.thumbFrame}`}>
+                      <div className="relative w-full h-32 sm:h-36 rounded-xl bg-gradient-to-br from-amber-950 via-stone-900 to-indigo-950 overflow-hidden ring-1 ring-white/50">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={imgUrl}
+                          alt={titleStr}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
+                        <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-xs text-[10px] font-bold text-amber-200 border border-amber-400/30">
+                          {q.category || "Vedic Quiz"}
+                        </span>
                       </div>
                     </div>
 
-                    {/* 2. Card Content Body */}
-                    <div className="p-5 sm:p-6 space-y-3">
+                    {/* 2. Compact Card Content Body */}
+                    <div className="p-3.5 sm:p-4 space-y-2">
                       
                       {/* Quiz Title */}
-                      <h3 className="text-base sm:text-lg font-black text-slate-900 leading-snug group-hover:text-amber-700 transition-colors line-clamp-2">
+                      <h3 className={`text-base font-black leading-snug transition-colors line-clamp-2 ${accent.titleColor}`}>
                         {titleStr}
                       </h3>
 
                       {/* Short Description */}
-                      <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                      <p className="text-xs text-slate-600 line-clamp-2 leading-snug">
                         {descStr}
                       </p>
 
-                      {/* Category & Badge */}
-                      <div className="flex items-center justify-between gap-2 pt-1">
+                      {/* Organizer & FREE Badge */}
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
                         <p className="text-xs font-bold text-slate-800 truncate">
                           By SelfRealization Outreach
                         </p>
@@ -181,38 +191,38 @@ export default function QuizOverviewPage() {
                       </div>
 
                       {/* Questions & Duration Row */}
-                      <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
-                        <span className="text-slate-500 font-semibold">{questionsCount} Questions</span>
-                        <span className="text-sky-600 font-bold">10s per Question</span>
+                      <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">
+                        <span className="text-slate-600 font-semibold">{questionsCount} Questions</span>
+                        <span className="text-sky-700 font-bold">{q.timerSeconds || 10}s per Question</span>
                       </div>
 
-                      {/* Certificate Course Badge */}
-                      <div className="flex items-center gap-1.5 text-xs text-amber-600 font-semibold">
-                        <Award className="w-4 h-4 text-amber-500" />
+                      {/* Certificate Badge */}
+                      <div className="flex items-center gap-1.5 text-[11px] text-amber-600 font-semibold">
+                        <Award className="w-3.5 h-3.5 text-amber-500" />
                         <span>Official Certificate Included</span>
                       </div>
 
                       {/* Details Box */}
-                      <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70 text-[11px] text-slate-700 flex items-center justify-between">
+                      <div className="p-2 bg-slate-50 rounded-xl border border-slate-200/70 text-[11px] text-slate-700 flex items-center justify-between">
                         <span className="font-bold text-emerald-800">
                           Total Marks: {q.totalMarks || (questionsCount * 10)}
                         </span>
                         <span className="text-slate-500">
-                          Format: <strong>Instant Sound & Emoticons</strong>
+                          <strong>Instant Certificate</strong>
                         </span>
                       </div>
 
                     </div>
                   </div>
 
-                  {/* 3. Action Button (Start Quiz Play) with Color Hover Transition */}
-                  <div className="p-5 sm:p-6 pt-0">
+                  {/* 3. Action Button */}
+                  <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-0">
                     <Link
                       href={`/quiz/play?id=${q.id}`}
-                      className="w-full py-2.5 px-4 rounded-xl text-sm font-black text-sky-900 bg-gradient-to-r from-sky-50 to-blue-50 border-2 border-sky-400 hover:from-emerald-600 hover:to-teal-600 hover:text-white hover:border-emerald-600 hover:shadow-lg hover:shadow-emerald-600/30 transition-all duration-300 transform hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer text-center"
+                      className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-amber-600 via-orange-500 to-amber-600 hover:from-emerald-600 hover:to-teal-600 shadow-md shadow-amber-600/25 transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer text-center"
                     >
                       <span>Start Quiz Play</span>
-                      <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                      <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
                     </Link>
                   </div>
                 </div>

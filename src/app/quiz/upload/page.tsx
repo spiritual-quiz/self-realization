@@ -92,14 +92,17 @@ export default function AdminCSVQuizUploadPage() {
     if (parsedQuestions.length === 0) return;
     setUploading(true);
 
+    // Strip any undefined fields so Firestore addDoc never rejects
+    const sanitizedQuestions = JSON.parse(JSON.stringify(parsedQuestions));
+
     const quizData = {
       title: { en: quizTitleEn, hi: quizTitleHi },
       category,
       timerSeconds,
-      questionCount: parsedQuestions.length,
-      totalMarks: parsedQuestions.reduce((acc, q) => acc + q.points, 0),
-      durationMinutes: Math.ceil(parsedQuestions.length * 1.5),
-      questions: parsedQuestions,
+      questionCount: sanitizedQuestions.length,
+      totalMarks: sanitizedQuestions.reduce((acc: number, q: any) => acc + (q.points || 10), 0),
+      durationMinutes: Math.ceil(sanitizedQuestions.length * 1.5),
+      questions: sanitizedQuestions,
       isPublished: true,
       audioEnabled: true,
       createdAt: serverTimestamp(),

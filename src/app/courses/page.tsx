@@ -25,6 +25,7 @@ import { subscribeToCatalogSync, getDeletedCourseIds } from "@/lib/catalogSync";
 import { resolveImageUrlByTag } from "@/lib/imageLibrary";
 import { fetchEnrollmentsByEmail, LMSEnrollmentRecord } from "@/lib/lmsEnrollments";
 import { getStoredLmsLanguages, fetchLmsLanguagesFromFirestore } from "@/lib/lmsLanguages";
+import { getCardAccent } from "@/lib/cardAccents";
 
 // Zero hardcoded courses: 100% database-driven from Firestore
 const DEFAULT_COURSES: any[] = [];
@@ -179,22 +180,21 @@ export default function CoursesCataloguePage() {
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6">
       
       {/* Title & Banner */}
-      <div className="text-center max-w-3xl mx-auto space-y-4">
-        <span className="text-xs font-bold uppercase tracking-wider text-amber-700 bg-amber-100/80 px-3 py-1 rounded-full border border-amber-300">
+      <div className="text-center max-w-3xl mx-auto space-y-2">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 bg-amber-100/80 px-3 py-0.5 rounded-full border border-amber-300">
           {language === "hi" ? "व्यवस्थित ऑनलाइन शिक्षा" : "Self-Paced E-Learning LMS"}
         </span>
-        <h1 className="text-3xl sm:text-5xl font-black text-gray-900 tracking-tight">
+        <h1 className="text-2xl sm:text-4xl font-black text-gray-900 tracking-tight">
           {t.nav.courses}
         </h1>
-        <p className="text-base sm:text-lg text-gray-600 leading-relaxed">
+        <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
           {language === "hi"
             ? "प्रमाणित वीडियो व्याख्यान, अध्यायवार मूल्यांकन और तुरंत डाउनलोड होने वाले प्रमाण-पत्रों के साथ अपनी गति से सीखें।"
             : "Study systematic Vedic knowledge at your own pace with structured video modules, lesson assessments, and verifiable certificates."}
         </p>
-        <LotusAccent className="my-2" />
       </div>
 
       {/* Horizontal Course Language Menu — shows only registered / active course languages */}
@@ -300,50 +300,51 @@ export default function CoursesCataloguePage() {
           </div>
         </div>
       ) : (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-7xl mx-auto">
-        {filteredCourses.map((c) => {
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-7xl mx-auto">
+        {filteredCourses.map((c, idx) => {
           const isExpanded = expandedCourse === c.id;
+          const accent = getCardAccent(idx);
 
           return (
             <div
               key={c.id}
-              className="bg-gradient-to-b from-white via-white to-amber-50/25 rounded-2xl border-2 border-amber-500/75 ring-1 ring-emerald-500/30 shadow-lg shadow-amber-950/10 hover:shadow-2xl hover:border-emerald-500 transition-all duration-300 flex flex-col justify-between overflow-hidden group"
+              className={`bg-white rounded-2xl ${accent.cardBorder} ${accent.shadow} transition-all duration-300 flex flex-col justify-between overflow-hidden group`}
             >
               <div>
-                {/* 1. Header Image Banner with Highlighted Gradient Frame Border */}
-                <div className="p-1.5 bg-gradient-to-r from-amber-500 via-orange-400 to-emerald-600">
-                  <div className="relative w-full h-48 sm:h-52 rounded-xl bg-gradient-to-br from-slate-950 via-indigo-950 to-stone-900 overflow-hidden ring-1 ring-white/40">
+                {/* 1. Compact Header Image Banner with Distinct Colored Highlight Frame */}
+                <div className={`p-1.5 ${accent.thumbFrame}`}>
+                  <div className="relative w-full h-32 sm:h-36 rounded-xl bg-gradient-to-br from-slate-950 via-indigo-950 to-stone-900 overflow-hidden ring-1 ring-white/50">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={resolveImageUrlByTag(c.thumbnail || c.image) || "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png"}
                       alt={getLocalized(c.title)}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20 pointer-events-none" />
-                    <div className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/60 backdrop-blur-xs text-[10px] font-bold text-amber-300 border border-amber-400/30 uppercase tracking-wider shadow-sm">
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/20 pointer-events-none" />
+                    <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-xs text-[10px] font-bold text-amber-300 border border-amber-400/30 uppercase tracking-wider shadow-sm">
                       {c.courseLanguage || "English"} • LMS
                     </div>
-                    <div className="absolute bottom-2.5 right-3 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-xs text-[11px] font-bold text-white/90">
+                    <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-xs text-[10px] font-bold text-white/90">
                       {c.duration || "4 Hours"}
                     </div>
                   </div>
                 </div>
 
-                {/* 2. Card Content Body */}
-                <div className="p-5 sm:p-6 space-y-3">
+                {/* 2. Compact Card Content Body */}
+                <div className="p-3.5 sm:p-4 space-y-2">
                   
                   {/* Course Title */}
-                  <h3 className="text-base sm:text-lg font-black text-slate-900 leading-snug group-hover:text-emerald-700 transition-colors line-clamp-2">
+                  <h3 className={`text-base font-black leading-snug transition-colors line-clamp-2 ${accent.titleColor}`}>
                     {getLocalized(c.title, c.courseLanguage)}
                   </h3>
 
-                  {/* Short Description (small explanation) */}
-                  <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                  {/* Short Description */}
+                  <p className="text-xs text-slate-600 line-clamp-2 leading-snug">
                     {getLocalized(c.desc, c.courseLanguage)}
                   </p>
 
                   {/* Speaker & Paid/Free Badge */}
-                  <div className="flex items-center justify-between gap-2 pt-1">
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
                     <p className="text-xs font-bold text-slate-800 truncate">
                       By {c.instructor || "ISKCON NVCC Scholars"}
                     </p>
@@ -359,9 +360,9 @@ export default function CoursesCataloguePage() {
                   </div>
 
                   {/* Self-Paced LMS Meta: Duration & Access */}
-                  <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-100">
-                    <span className="flex items-center gap-1.5 text-slate-600 font-semibold">
-                      <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">
+                    <span className="flex items-center gap-1 text-slate-600 font-semibold">
+                      <Clock className="w-3 h-3 text-amber-600 shrink-0" />
                       <span>{c.duration || "4 Hours"}</span>
                     </span>
                     <span className="text-emerald-700 font-bold">
@@ -371,8 +372,8 @@ export default function CoursesCataloguePage() {
 
                   {/* Certificate Badge (only when enabled in Admin) */}
                   {c.isCertificate !== false && (
-                    <div className="flex items-center gap-1.5 text-xs text-amber-600 font-semibold">
-                      <Award className="w-4 h-4 text-amber-500" />
+                    <div className="flex items-center gap-1.5 text-[11px] text-amber-600 font-semibold">
+                      <Award className="w-3.5 h-3.5 text-amber-500" />
                       <span>Certificate Course</span>
                     </div>
                   )}
@@ -391,8 +392,8 @@ export default function CoursesCataloguePage() {
                 </div>
               </div>
 
-              {/* 3. Action Buttons Row: Enroll Now (Navigates to LMS Signup/Registration page) & Syllabus Toggle */}
-              <div className="p-5 sm:p-6 pt-0 space-y-2.5">
+              {/* 3. Action Buttons Row */}
+              <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-0 space-y-1.5">
                 {(() => {
                   const enrollment = studentEnrollments.find((e) => e.courseId === c.id);
                   if (enrollment?.status === "approved") {
