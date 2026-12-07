@@ -300,30 +300,32 @@ export default function CoursesCataloguePage() {
           </div>
         </div>
       ) : (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 max-w-7xl mx-auto">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-7xl mx-auto">
         {filteredCourses.map((c) => {
           const isExpanded = expandedCourse === c.id;
 
           return (
             <div
               key={c.id}
-              className="bg-gradient-to-b from-white via-white to-amber-50/20 rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-2xl hover:border-amber-400/80 transition-all duration-300 flex flex-col justify-between overflow-hidden group"
+              className="bg-gradient-to-b from-white via-white to-amber-50/25 rounded-2xl border-2 border-amber-500/75 ring-1 ring-emerald-500/30 shadow-lg shadow-amber-950/10 hover:shadow-2xl hover:border-emerald-500 transition-all duration-300 flex flex-col justify-between overflow-hidden group"
             >
               <div>
-                {/* 1. Header Image Banner (Aspect 16:9 like reference) */}
-                <div className="relative w-full h-48 sm:h-52 bg-gradient-to-br from-slate-950 via-indigo-950 to-stone-900 overflow-hidden">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={resolveImageUrlByTag(c.thumbnail || c.image) || "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png"}
-                    alt={getLocalized(c.title)}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20 pointer-events-none" />
-                  <div className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/60 backdrop-blur-xs text-[10px] font-bold text-amber-300 border border-amber-400/30 uppercase tracking-wider shadow-sm">
-                    {c.courseLanguage || "English"} • LMS
-                  </div>
-                  <div className="absolute bottom-2.5 right-3 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-xs text-[11px] font-bold text-white/90">
-                    {c.duration || "4 Hours"}
+                {/* 1. Header Image Banner with Highlighted Gradient Frame Border */}
+                <div className="p-1.5 bg-gradient-to-r from-amber-500 via-orange-400 to-emerald-600">
+                  <div className="relative w-full h-48 sm:h-52 rounded-xl bg-gradient-to-br from-slate-950 via-indigo-950 to-stone-900 overflow-hidden ring-1 ring-white/40">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={resolveImageUrlByTag(c.thumbnail || c.image) || "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png"}
+                      alt={getLocalized(c.title)}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20 pointer-events-none" />
+                    <div className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/60 backdrop-blur-xs text-[10px] font-bold text-amber-300 border border-amber-400/30 uppercase tracking-wider shadow-sm">
+                      {c.courseLanguage || "English"} • LMS
+                    </div>
+                    <div className="absolute bottom-2.5 right-3 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-xs text-[11px] font-bold text-white/90">
+                      {c.duration || "4 Hours"}
+                    </div>
                   </div>
                 </div>
 

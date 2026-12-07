@@ -275,7 +275,7 @@ export default function StudentDashboardPage() {
             </Link>
           </div>
         ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {enrolledCourses
             .filter((c) => (c.courseLanguage || "English").toLowerCase() === selectedCourseLang.toLowerCase())
             .map((c) => {
@@ -287,34 +287,36 @@ export default function StudentDashboardPage() {
             return (
             <div
               key={c.id}
-              className="bg-white rounded-3xl overflow-hidden border border-slate-200 hover:border-emerald-500/50 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+              className="bg-white rounded-3xl overflow-hidden border-2 border-emerald-500/75 ring-1 ring-amber-400/40 shadow-lg shadow-emerald-950/10 hover:border-amber-500 hover:shadow-xl transition-all flex flex-col justify-between"
             >
               <div>
-                <div className="relative w-full h-44 bg-slate-900 overflow-hidden">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={thumbUrl}
-                    alt={typeof c.title === "object" ? (c.title[language] || c.title.en || c.title.hi) : c.title}
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
-                  {c.enrollmentStatus !== "approved" && (
-                    <span
-                      className={`absolute top-3 left-3 text-[11px] font-bold px-2.5 py-0.5 rounded-full border shadow-xs ${
-                        c.enrollmentStatus === "rejected"
-                          ? "bg-rose-600 text-white border-rose-400"
-                          : "bg-amber-500 text-white border-amber-300"
-                      }`}
-                    >
-                      {c.enrollmentStatus === "rejected"
-                        ? "❌ Declined"
-                        : "⏳ Pending Approval"}
+                <div className="p-1.5 bg-gradient-to-r from-emerald-600 via-amber-400 to-teal-600">
+                  <div className="relative w-full h-44 rounded-2xl bg-slate-900 overflow-hidden ring-1 ring-white/40">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={thumbUrl}
+                      alt={typeof c.title === "object" ? (c.title[language] || c.title.en || c.title.hi) : c.title}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
+                    {c.enrollmentStatus !== "approved" && (
+                      <span
+                        className={`absolute top-3 left-3 text-[11px] font-bold px-2.5 py-0.5 rounded-full border shadow-xs ${
+                          c.enrollmentStatus === "rejected"
+                            ? "bg-rose-600 text-white border-rose-400"
+                            : "bg-amber-500 text-white border-amber-300"
+                        }`}
+                      >
+                        {c.enrollmentStatus === "rejected"
+                          ? "❌ Declined"
+                          : "⏳ Pending Approval"}
+                      </span>
+                    )}
+                    <span className="absolute bottom-2.5 right-3 text-[11px] font-bold text-white bg-black/65 px-2.5 py-0.5 rounded-md flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-emerald-300" />
+                      {c.duration || "Self-Paced"}
                     </span>
-                  )}
-                  <span className="absolute bottom-2.5 right-3 text-[11px] font-bold text-white bg-black/65 px-2.5 py-0.5 rounded-md flex items-center gap-1">
-                    <Clock className="w-3 h-3 text-emerald-300" />
-                    {c.duration || "Self-Paced"}
-                  </span>
+                  </div>
                 </div>
 
                 <div className="p-6 pb-4 space-y-3">

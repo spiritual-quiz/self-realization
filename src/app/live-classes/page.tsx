@@ -180,27 +180,29 @@ export default function LiveClassesPage() {
         </div>
       </div>
 
-      {/* Courses Cards Grid (Matching Exact Uploaded Reference Design) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+      {/* Courses Cards Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
         {filteredClasses.map((item) => (
           <div
             key={item.id}
-            className="bg-gradient-to-b from-white via-white to-emerald-50/20 rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-2xl hover:border-emerald-400/80 transition-all duration-300 flex flex-col justify-between overflow-hidden group"
+            className="bg-gradient-to-b from-white via-white to-emerald-50/25 rounded-2xl border-2 border-emerald-500/75 ring-1 ring-amber-400/40 shadow-lg shadow-emerald-950/10 hover:shadow-2xl hover:border-amber-500 transition-all duration-300 flex flex-col justify-between overflow-hidden group"
           >
             <div>
-              {/* 1. Header Image Banner (Aspect 16:9 like reference) */}
-              <div className="relative w-full h-48 sm:h-52 bg-gradient-to-br from-slate-950 via-teal-950 to-stone-900 overflow-hidden">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={
-                    resolveImageUrlByTag(item.image) ||
-                    item.image ||
-                    "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png"
-                  }
-                  alt={item.title.en || item.title.hi}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20 pointer-events-none" />
+              {/* 1. Header Image Banner with Highlighted Gradient Frame Border */}
+              <div className="p-1.5 bg-gradient-to-r from-emerald-600 via-amber-400 to-teal-600">
+                <div className="relative w-full h-48 sm:h-52 rounded-xl bg-gradient-to-br from-slate-950 via-teal-950 to-stone-900 overflow-hidden ring-1 ring-white/40">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={
+                      resolveImageUrlByTag(item.image) ||
+                      item.image ||
+                      "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png"
+                    }
+                    alt={item.title.en || item.title.hi}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20 pointer-events-none" />
+                </div>
               </div>
 
               {/* 2. Card Content Body */}
