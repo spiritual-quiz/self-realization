@@ -503,6 +503,9 @@ export default function AdminDashboardPage() {
 
   // Deep Quiz Questions Manager State (Requirement: Admin view, add, edit, delete individual questions)
   const [activeManagingQuiz, setActiveManagingQuiz] = useState<any | null>(null);
+  const [bulkQuizImageTag, setBulkQuizImageTag] = useState<string>("krishna");
+  const [bulkImageUploading, setBulkImageUploading] = useState(false);
+  const [bulkImageNotice, setBulkImageNotice] = useState<string | null>(null);
   const [editingQuestionIndex, setEditingQuestionIndex] = useState<number | null>(null);
   const [isAddingNewQuestion, setIsAddingNewQuestion] = useState(false);
   const [questionFormData, setQuestionFormData] = useState<ParsedQuizQuestion>({
@@ -1770,8 +1773,83 @@ export default function AdminDashboardPage() {
   // --- QUESTION-LEVEL MANAGEMENT HANDLERS (Requirement 1: Add, edit, delete individual questions in quiz) ---
   const handleOpenManageQuestions = (quiz: any) => {
     setActiveManagingQuiz(quiz);
+    setBulkQuizImageTag(
+      quiz.defaultQuestionImage || quiz.questions?.[0]?.imageUrl || quiz.image || "krishna"
+    );
+    setBulkImageNotice(null);
     setEditingQuestionIndex(null);
     setIsAddingNewQuestion(false);
+  };
+
+  const applyImageToAllQuestionsInQuiz = async (imageTagOrUrl: string) => {
+    if (!activeManagingQuiz) return;
+    const targetVal = imageTagOrUrl.trim();
+    if (!targetVal) return;
+
+    const existingQuestions = Array.isArray(activeManagingQuiz.questions)
+      ? activeManagingQuiz.questions
+      : [];
+    const updatedQuestions = existingQuestions.map((q: any) => ({
+      ...q,
+      imageUrl: targetVal,
+    }));
+
+    const updatedQuiz = {
+      ...activeManagingQuiz,
+      defaultQuestionImage: targetVal,
+      questions: updatedQuestions,
+    };
+
+    const updatedQuizzes = customQuizzes.map((q) =>
+      q.id === activeManagingQuiz.id ? updatedQuiz : q
+    );
+    setCustomQuizzes(updatedQuizzes);
+    try {
+      localStorage.setItem("sr_custom_quizzes", JSON.stringify(updatedQuizzes));
+    } catch (e) {}
+    setActiveManagingQuiz(updatedQuiz);
+    setBulkQuizImageTag(targetVal);
+
+    if (editingQuestionIndex !== null || isAddingNewQuestion) {
+      setQuestionFormData((prev) => ({ ...prev, imageUrl: targetVal }));
+    }
+
+    try {
+      await setDoc(doc(db, "quizzes", updatedQuiz.id), updatedQuiz, { merge: true });
+    } catch (e) {
+      console.warn("Could not save bulk question image to Firestore:", e);
+    }
+    broadcastCatalogChange("quizzes", "save", updatedQuiz.id);
+    setBulkImageNotice(
+      `Applied to all ${updatedQuestions.length} question(s)! You can still edit any individual question below to give it a custom image.`
+    );
+  };
+
+  const handleBulkUploadQuizImage = async (file: File) => {
+    if (!file || !activeManagingQuiz) return;
+    setBulkImageUploading(true);
+    setBulkImageNotice(null);
+    try {
+      const dataUrl = await scaleAndOptimizeImageFile(file, 800, 500);
+      const rawBase = file.name.replace(/\.[^/.]+$/, "").toLowerCase().replace(/[^a-z0-9_-]/g, "-");
+      const tag = rawBase || `quiz-img-${Date.now()}`;
+      const asset: ImageAsset = {
+        id: `img-${Date.now()}`,
+        name: tag,
+        title: file.name,
+        url: dataUrl,
+        category: "Philosophy",
+        targetType: "question",
+      };
+      const updatedLib = await saveImageToLibrary(asset);
+      setImageAssets(updatedLib);
+      await applyImageToAllQuestionsInQuiz(tag);
+    } catch (e) {
+      console.error("Could not upload quiz-wide image:", e);
+      setBulkImageNotice("Failed to upload image. Please try again.");
+    } finally {
+      setBulkImageUploading(false);
+    }
   };
 
   const handleOpenEditQuestion = (index: number) => {
@@ -1816,7 +1894,10 @@ export default function AdminDashboardPage() {
       correctAnswer: "A",
       explanation: { en: "", hi: "" },
       points: 10,
-      imageUrl: "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png"
+      imageUrl:
+        activeManagingQuiz.defaultQuestionImage ||
+        activeManagingQuiz.questions?.[0]?.imageUrl ||
+        "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png"
     });
     setEditingQuestionIndex(null);
     setIsAddingNewQuestion(true);
@@ -4991,6 +5072,93 @@ export default function AdminDashboardPage() {
 
             {/* Content: Form vs Questions List */}
             <div className="overflow-y-auto py-4 space-y-4 grow pr-1">
+
+              {/* Upload / Apply 1 Common Image Across All Questions in This Quiz */}
+              <div className="p-4 rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-50 via-orange-50/70 to-amber-50 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-black text-amber-950 flex items-center gap-1.5">
+                      <ImageIcon className="w-4 h-4 text-amber-700" />
+                      <span>Upload Image for All Questions in This Quiz</span>
+                    </h4>
+                    <p className="text-[11px] text-amber-900/80">
+                      Upload or pick one image to apply across all {activeManagingQuiz.questions?.length || 0} questions at once. You can still change any individual question&apos;s image separately below.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                  <div className="relative w-24 h-16 rounded-xl overflow-hidden border border-amber-300 bg-stone-900 shrink-0 flex items-center justify-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={resolveImageUrlByTag(
+                        bulkQuizImageTag ||
+                          activeManagingQuiz.defaultQuestionImage ||
+                          activeManagingQuiz.questions?.[0]?.imageUrl ||
+                          activeManagingQuiz.image
+                      )}
+                      alt="All questions preview"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+
+                  <div className="grow space-y-2 w-full">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+                        {bulkImageUploading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          {bulkImageUploading
+                            ? "Uploading & Applying..."
+                            : "Upload Image for All Questions"}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={bulkImageUploading}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleBulkUploadQuizImage(f);
+                            e.currentTarget.value = "";
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+
+                      <span className="text-[11px] text-gray-500 font-semibold">or pick from library:</span>
+
+                      <select
+                        value={bulkQuizImageTag}
+                        onChange={(e) => setBulkQuizImageTag(e.target.value)}
+                        className="px-2.5 py-1.5 rounded-xl border border-amber-300 text-xs font-mono bg-white text-amber-950"
+                      >
+                        {imageAssets.map((asset) => (
+                          <option key={asset.id} value={asset.name}>
+                            {asset.name} ({asset.title.slice(0, 22)})
+                          </option>
+                        ))}
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={() => applyImageToAllQuestionsInQuiz(bulkQuizImageTag)}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+                      >
+                        Apply to All
+                      </button>
+                    </div>
+
+                    {bulkImageNotice && (
+                      <p className="text-[11px] font-bold text-emerald-800 bg-emerald-100/80 border border-emerald-300 px-3 py-1.5 rounded-lg">
+                        ✓ {bulkImageNotice}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
               
               {/* Question Add / Edit Form */}
               {(isAddingNewQuestion || editingQuestionIndex !== null) ? (
@@ -5220,26 +5388,36 @@ export default function AdminDashboardPage() {
                       key={idx}
                       className="p-4 rounded-2xl border border-gray-200 bg-stone-50/70 hover:bg-white hover:border-amber-300 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs"
                     >
-                      <div className="space-y-1.5 grow">
-                        <div className="flex items-center gap-2">
-                          <span className="w-6 h-6 rounded-full bg-amber-600 text-white text-xs font-black flex items-center justify-center shrink-0">
-                            {idx + 1}
-                          </span>
-                          <span className="text-xs font-black text-gray-900 line-clamp-1">
-                            {q.question?.hi || q.question?.en}
-                          </span>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0">
-                            Correct: Option {q.correctAnswer}
-                          </span>
+                      <div className="flex items-start gap-3 grow">
+                        <div className="relative w-14 h-10 rounded-lg overflow-hidden border border-amber-200 bg-stone-900 shrink-0 mt-0.5">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={resolveImageUrlByTag(q.imageUrl || activeManagingQuiz.defaultQuestionImage)}
+                            alt={`Q${idx + 1}`}
+                            className="w-full h-full object-cover"
+                          />
                         </div>
-                        <p className="text-xs text-gray-500 italic pl-8 line-clamp-1">
-                          {q.question?.en}
-                        </p>
-                        <div className="pl-8 text-[11px] text-gray-600 flex flex-wrap gap-2 pt-0.5">
-                          <span className="bg-white px-2 py-0.5 rounded border border-gray-200">A: {q.options?.A?.hi || q.options?.A?.en}</span>
-                          <span className="bg-white px-2 py-0.5 rounded border border-gray-200">B: {q.options?.B?.hi || q.options?.B?.en}</span>
-                          <span className="bg-white px-2 py-0.5 rounded border border-gray-200">C: {q.options?.C?.hi || q.options?.C?.en}</span>
-                          <span className="bg-white px-2 py-0.5 rounded border border-gray-200">D: {q.options?.D?.hi || q.options?.D?.en}</span>
+                        <div className="space-y-1.5 grow">
+                          <div className="flex items-center gap-2">
+                            <span className="w-6 h-6 rounded-full bg-amber-600 text-white text-xs font-black flex items-center justify-center shrink-0">
+                              {idx + 1}
+                            </span>
+                            <span className="text-xs font-black text-gray-900 line-clamp-1">
+                              {q.question?.hi || q.question?.en}
+                            </span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0">
+                              Correct: Option {q.correctAnswer}
+                            </span>
+                          </div>
+                          <p className="text-xs text-gray-500 italic pl-8 line-clamp-1">
+                            {q.question?.en}
+                          </p>
+                          <div className="pl-8 text-[11px] text-gray-600 flex flex-wrap gap-2 pt-0.5">
+                            <span className="bg-white px-2 py-0.5 rounded border border-gray-200">A: {q.options?.A?.hi || q.options?.A?.en}</span>
+                            <span className="bg-white px-2 py-0.5 rounded border border-gray-200">B: {q.options?.B?.hi || q.options?.B?.en}</span>
+                            <span className="bg-white px-2 py-0.5 rounded border border-gray-200">C: {q.options?.C?.hi || q.options?.C?.en}</span>
+                            <span className="bg-white px-2 py-0.5 rounded border border-gray-200">D: {q.options?.D?.hi || q.options?.D?.en}</span>
+                          </div>
                         </div>
                       </div>
 

@@ -45,7 +45,7 @@ import { parseCSVToQuestions, SAMPLE_CSV_CONTENT, ParsedQuizQuestion } from "@/l
 import { generateQuizCertificatePdf } from "@/lib/pdf/certificateGenerator";
 import { db } from "@/lib/firebase/client";
 import { doc, getDoc, collection, addDoc, updateDoc } from "firebase/firestore";
-import { resolveImageUrlByTag } from "@/lib/imageLibrary";
+import { resolveImageUrlByTag, fetchImageLibraryFromFirestore } from "@/lib/imageLibrary";
 import { resolveAudioUrlAsync } from "@/lib/audioLibrary";
 import { getLocalizedQuizText } from "@/lib/cardAccents";
 import {
@@ -289,6 +289,7 @@ function QuizPlayInner() {
   const [participantName, setParticipantName] = useState("");
   const [participantPhone, setParticipantPhone] = useState("");
   const [quizPhoneError, setQuizPhoneError] = useState("");
+  const [, setImageLibTick] = useState(0);
   const [attendeeDocId, setAttendeeDocId] = useState<string | null>(null);
   const [quizStarted, setQuizStarted] = useState(false);
 
@@ -644,6 +645,9 @@ function QuizPlayInner() {
     };
 
     loadData();
+    fetchImageLibraryFromFirestore()
+      .then(() => setImageLibTick((n) => n + 1))
+      .catch(() => {});
 
     return () => {
       if (bgAudioRef.current) {
