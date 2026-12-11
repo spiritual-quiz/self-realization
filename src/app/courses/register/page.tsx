@@ -109,7 +109,11 @@ function LMSRegisterContent() {
     setErrorMsg(null);
 
     if (!selectedCourse) {
-      setErrorMsg("Please select an E-Learning LMS course to enroll.");
+      setErrorMsg(
+        language === "hi"
+          ? "कृपया नामांकन के लिए कोई ई-लर्निंग पाठ्यक्रम चुनें।"
+          : "Please select an E-Learning LMS course to enroll."
+      );
       return;
     }
 
@@ -123,17 +127,29 @@ function LMSRegisterContent() {
       !formData.currentLocation.trim() ||
       !formData.nativePlace.trim()
     ) {
-      setErrorMsg("कृपया सभी आवश्यक विवरण भरें / Please fill all the registration details.");
+      setErrorMsg(
+        language === "hi"
+          ? "कृपया सभी आवश्यक पंजीकरण विवरण भरें।"
+          : "Please fill all the registration details."
+      );
       return;
     }
 
     if (!formData.password || formData.password.length < 6) {
-      setErrorMsg("पासवर्ड कम से कम 6 अक्षरों का होना चाहिए / Password must be at least 6 characters.");
+      setErrorMsg(
+        language === "hi"
+          ? "पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।"
+          : "Password must be at least 6 characters."
+      );
       return;
     }
 
     if (formData.password !== formData.confirmPassword) {
-      setErrorMsg("पासवर्ड और पुष्टि पासवर्ड मेल नहीं खाते / Password and Confirm Password do not match.");
+      setErrorMsg(
+        language === "hi"
+          ? "पासवर्ड और पुष्टि पासवर्ड मेल नहीं खाते।"
+          : "Password and Confirm Password do not match."
+      );
       return;
     }
 
@@ -258,7 +274,9 @@ function LMSRegisterContent() {
       <div className="min-h-[70vh] flex items-center justify-center p-6">
         <div className="flex items-center gap-3 text-emerald-900 font-bold">
           <Loader2 className="w-6 h-6 animate-spin text-emerald-600" />
-          <span>Loading LMS Course Registration...</span>
+          <span>
+            {language === "hi" ? "पाठ्यक्रम पंजीकरण लोड हो रहा है..." : "Loading LMS Course Registration..."}
+          </span>
         </div>
       </div>
     );
@@ -316,15 +334,20 @@ function LMSRegisterContent() {
           <div className="grow space-y-1.5 w-full">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-600 text-white">
-                {selectedCourse.isPaid ? selectedCourse.price || "PAID" : "FREE ACCESS"}
+                {selectedCourse.isPaid
+                  ? selectedCourse.price || (language === "hi" ? "सशुल्क" : "PAID")
+                  : language === "hi"
+                  ? "निःशुल्क प्रवेश"
+                  : "FREE ACCESS"}
               </span>
               <span className="text-xs font-semibold text-slate-500 flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5 text-amber-600" />
-                {selectedCourse.duration || "4 Hours"}
+                {selectedCourse.duration || (language === "hi" ? "4 घंटे" : "4 Hours")}
               </span>
               <span className="text-xs font-semibold text-amber-700 flex items-center gap-1">
                 <Award className="w-3.5 h-3.5" />
-                {selectedCourse.modules?.length || 0} Sessions • Certificate Course
+                {selectedCourse.modules?.length || 0}{" "}
+                {language === "hi" ? "सत्र • प्रमाण-पत्र पाठ्यक्रम" : "Sessions • Certificate Course"}
               </span>
             </div>
             <h2 className="text-base sm:text-lg font-black text-slate-900">
@@ -357,22 +380,34 @@ function LMSRegisterContent() {
 
           <div className="space-y-2">
             <span className="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-black uppercase tracking-wider">
-              ⏳ Pending Admin Approval
+              {language === "hi" ? "⏳ एडमिन स्वीकृति लंबित" : "⏳ Pending Admin Approval"}
             </span>
             <h2 className="text-2xl sm:text-3xl font-black text-gray-900">
-              Hare Krishna, {submittedRecord.name}!
+              {language === "hi" ? `हरे कृष्ण, ${submittedRecord.name}!` : `Hare Krishna, ${submittedRecord.name}!`}
             </h2>
             <p className="text-sm text-gray-700 max-w-xl mx-auto leading-relaxed">
-              Your LMS registration for <strong>{submittedRecord.courseTitle}</strong> has been submitted and sent to the Administrator for review.
-              <br />
-              Once Admin approves your enrollment, you can sign in on the <strong>Login page</strong> using your email (<strong>{submittedRecord.email}</strong>) and password to begin the course.
+              {language === "hi" ? (
+                <>
+                  <strong>{submittedRecord.courseTitle}</strong> के लिए आपका नामांकन आवेदन एडमिन को भेज दिया गया है।
+                  <br />
+                  एडमिन द्वारा स्वीकृति मिलने के बाद आप अपने ईमेल (<strong>{submittedRecord.email}</strong>) और पासवर्ड से लॉगिन करके अध्ययन शुरू कर सकते हैं।
+                </>
+              ) : (
+                <>
+                  Your LMS registration for <strong>{submittedRecord.courseTitle}</strong> has been submitted and sent to the Administrator for review.
+                  <br />
+                  Once Admin approves your enrollment, you can sign in on the <strong>Login page</strong> using your email (<strong>{submittedRecord.email}</strong>) and password to begin the course.
+                </>
+              )}
             </p>
           </div>
 
           {submittedRecord.whatsappGroupUrl && (
             <div className="max-w-md mx-auto p-4 rounded-2xl bg-emerald-50 border border-emerald-300 space-y-2">
               <p className="text-xs font-bold text-emerald-950">
-                💬 Join the Course WhatsApp Community while you wait for approval:
+                {language === "hi"
+                  ? "💬 स्वीकृति की प्रतीक्षा के दौरान पाठ्यक्रम व्हाट्सएप समूह से जुड़ें:"
+                  : "💬 Join the Course WhatsApp Community while you wait for approval:"}
               </p>
               <a
                 href={submittedRecord.whatsappGroupUrl}
@@ -381,7 +416,7 @@ function LMSRegisterContent() {
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm shadow-sm"
               >
                 <MessageCircle className="w-4 h-4" />
-                <span>Join WhatsApp Group</span>
+                <span>{language === "hi" ? "व्हाट्सएप ग्रुप से जुड़ें" : "Join WhatsApp Group"}</span>
               </a>
             </div>
           )}
@@ -391,14 +426,14 @@ function LMSRegisterContent() {
               href="/login"
               className="px-6 py-3 rounded-xl font-black text-xs sm:text-sm bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md hover:from-emerald-700 hover:to-teal-700 flex items-center gap-2"
             >
-              <span>Go to Student Login</span>
+              <span>{language === "hi" ? "विद्यार्थी लॉगिन पर जाएं" : "Go to Student Login"}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
             <Link
               href="/courses"
               className="px-6 py-3 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300"
             >
-              Back to Courses
+              {language === "hi" ? "पाठ्यक्रमों पर वापस जाएं" : "Back to Courses"}
             </Link>
           </div>
         </div>
@@ -411,10 +446,12 @@ function LMSRegisterContent() {
             <div>
               <h3 className="text-base sm:text-lg font-black text-amber-950 flex items-center gap-2">
                 <GraduationCap className="w-5 h-5 text-emerald-600" />
-                <span>छात्र विवरण एवं पासवर्ड / Student Signup Form</span>
+                <span>{language === "hi" ? "छात्र पंजीकरण एवं पासवर्ड फ़ॉर्म" : "Student Signup Form"}</span>
               </h3>
               <p className="text-xs text-gray-500">
-                सभी विवरण भरें / All fields marked with * are mandatory.
+                {language === "hi"
+                  ? "* चिह्नित सभी विवरण भरना अनिवार्य है।"
+                  : "All fields marked with * are mandatory."}
               </p>
             </div>
           </div>
@@ -429,14 +466,14 @@ function LMSRegisterContent() {
             {/* 1. Name */}
             <div>
               <label className="block text-xs font-bold text-amber-950 mb-1">
-                पूरा नाम / Full Name <span className="text-rose-600">*</span>
+                {language === "hi" ? "पूरा नाम" : "Full Name"} <span className="text-rose-600">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="आपका शुभ नाम / Your full name"
+                placeholder={language === "hi" ? "अपना पूरा नाम लिखें" : "Your full name"}
                 className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-amber-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-200 outline-none bg-white"
               />
             </div>
@@ -444,7 +481,7 @@ function LMSRegisterContent() {
             {/* 2. Email */}
             <div>
               <label className="block text-xs font-bold text-amber-950 mb-1">
-                ईमेल पता / Email ID <span className="text-rose-600">*</span>
+                {language === "hi" ? "ईमेल आईडी" : "Email ID"} <span className="text-rose-600">*</span>
               </label>
               <input
                 type="email"
@@ -459,14 +496,16 @@ function LMSRegisterContent() {
             {/* 3. WhatsApp Number */}
             <div>
               <label className="block text-xs font-bold text-amber-950 mb-1">
-                व्हाट्सएप नंबर / WhatsApp Number <span className="text-rose-600">*</span>
+                {language === "hi" ? "व्हाट्सएप नंबर" : "WhatsApp Number"} <span className="text-rose-600">*</span>
               </label>
               <input
                 type="tel"
                 required
+                inputMode="numeric"
+                maxLength={10}
                 value={formData.whatsapp}
-                onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })}
-                placeholder="+91 9876543210"
+                onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value.replace(/\D/g, "").slice(0, 10) })}
+                placeholder="9876543210"
                 className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-amber-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-200 outline-none bg-white"
               />
             </div>
@@ -474,7 +513,7 @@ function LMSRegisterContent() {
             {/* 4. Gender */}
             <div>
               <label className="block text-xs font-bold text-amber-950 mb-1">
-                लिंग / Gender <span className="text-rose-600">*</span>
+                {language === "hi" ? "लिंग" : "Gender"} <span className="text-rose-600">*</span>
               </label>
               <select
                 required
@@ -482,16 +521,16 @@ function LMSRegisterContent() {
                 onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
                 className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-amber-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-200 outline-none bg-white"
               >
-                <option value="">चुनें / Select</option>
-                <option value="पुरुष / Male">पुरुष / Male</option>
-                <option value="महिला / Female">महिला / Female</option>
+                <option value="">{language === "hi" ? "चुनें" : "Select"}</option>
+                <option value="Male">{language === "hi" ? "पुरुष" : "Male"}</option>
+                <option value="Female">{language === "hi" ? "महिला" : "Female"}</option>
               </select>
             </div>
 
             {/* 5. Age */}
             <div>
               <label className="block text-xs font-bold text-amber-950 mb-1">
-                आयु / Age <span className="text-rose-600">*</span>
+                {language === "hi" ? "आयु" : "Age"} <span className="text-rose-600">*</span>
               </label>
               <input
                 type="number"
@@ -500,7 +539,7 @@ function LMSRegisterContent() {
                 max="100"
                 value={formData.age}
                 onChange={(e) => setFormData({ ...formData, age: e.target.value })}
-                placeholder="उदा. 24"
+                placeholder={language === "hi" ? "उदा. 24" : "e.g. 24"}
                 className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-amber-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-200 outline-none bg-white"
               />
             </div>
@@ -508,7 +547,7 @@ function LMSRegisterContent() {
             {/* 6. Occupation */}
             <div>
               <label className="block text-xs font-bold text-amber-950 mb-1">
-                व्यवसाय / Occupation <span className="text-rose-600">*</span>
+                {language === "hi" ? "व्यवसाय" : "Occupation"} <span className="text-rose-600">*</span>
               </label>
               <select
                 required
@@ -516,47 +555,47 @@ function LMSRegisterContent() {
                 onChange={(e) => setFormData({ ...formData, occupation: e.target.value })}
                 className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-amber-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-200 outline-none bg-white"
               >
-                <option value="">चुनें / Select</option>
-                <option value="छात्र / Student">छात्र / Student</option>
-                <option value="कामकाजी पेशेवर / Professional">कामकाजी पेशेवर / Professional</option>
-                <option value="व्यवसायी / Businessman">व्यवसायी / Businessman</option>
+                <option value="">{language === "hi" ? "चुनें" : "Select"}</option>
+                <option value="Student">{language === "hi" ? "छात्र" : "Student"}</option>
+                <option value="Professional">{language === "hi" ? "कामकाजी पेशेवर" : "Professional"}</option>
+                <option value="Businessman">{language === "hi" ? "व्यवसायी" : "Businessman"}</option>
               </select>
             </div>
 
-            {/* 9. Currently Staying */}
+            {/* 7. Currently Staying */}
             <div>
               <label className="block text-xs font-bold text-amber-950 mb-1">
-                वर्तमान निवास / Currently Staying <span className="text-rose-600">*</span>
+                {language === "hi" ? "वर्तमान निवास" : "Currently Staying"} <span className="text-rose-600">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={formData.currentLocation}
                 onChange={(e) => setFormData({ ...formData, currentLocation: e.target.value })}
-                placeholder="उदा. Pune / Mumbai / Delhi"
+                placeholder={language === "hi" ? "उदा. पुणे / मुंबई / दिल्ली" : "e.g. Pune / Mumbai / Delhi"}
                 className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-amber-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-200 outline-none bg-white"
               />
             </div>
 
-            {/* 10. Native Place */}
+            {/* 8. Native Place */}
             <div>
               <label className="block text-xs font-bold text-amber-950 mb-1">
-                मूल स्थान / Native Place <span className="text-rose-600">*</span>
+                {language === "hi" ? "मूल स्थान" : "Native Place"} <span className="text-rose-600">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={formData.nativePlace}
                 onChange={(e) => setFormData({ ...formData, nativePlace: e.target.value })}
-                placeholder="उदा. Varanasi / Jaipur / Kolkata"
+                placeholder={language === "hi" ? "उदा. वाराणसी / जयपुर / कोलकाता" : "e.g. Varanasi / Jaipur / Kolkata"}
                 className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-amber-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-200 outline-none bg-white"
               />
             </div>
 
-            {/* 11. Password */}
+            {/* 9. Password */}
             <div>
               <label className="block text-xs font-bold text-emerald-950 mb-1">
-                पासवर्ड बनाएं / Password <span className="text-rose-600">*</span>
+                {language === "hi" ? "पासवर्ड बनाएं" : "Password"} <span className="text-rose-600">*</span>
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -566,7 +605,7 @@ function LMSRegisterContent() {
                   minLength={6}
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  placeholder="Min 6 characters"
+                  placeholder={language === "hi" ? "कम से कम 6 अक्षर" : "Min 6 characters"}
                   className="w-full pl-9 pr-10 py-2.5 text-xs sm:text-sm rounded-xl border border-emerald-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-200 outline-none bg-emerald-50/30"
                 />
                 <button
@@ -579,10 +618,10 @@ function LMSRegisterContent() {
               </div>
             </div>
 
-            {/* 12. Confirm Password */}
+            {/* 10. Confirm Password */}
             <div>
               <label className="block text-xs font-bold text-emerald-950 mb-1">
-                पासवर्ड की पुष्टि करें / Confirm Password <span className="text-rose-600">*</span>
+                {language === "hi" ? "पासवर्ड की पुष्टि करें" : "Confirm Password"} <span className="text-rose-600">*</span>
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -592,7 +631,7 @@ function LMSRegisterContent() {
                   minLength={6}
                   value={formData.confirmPassword}
                   onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                  placeholder="Re-enter password"
+                  placeholder={language === "hi" ? "पासवर्ड पुनः दर्ज करें" : "Re-enter password"}
                   className="w-full pl-9 pr-10 py-2.5 text-xs sm:text-sm rounded-xl border border-emerald-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-200 outline-none bg-emerald-50/30"
                 />
                 <button
@@ -615,12 +654,14 @@ function LMSRegisterContent() {
               {submitting ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" />
-                  <span>Submitting Registration...</span>
+                  <span>{language === "hi" ? "पंजीकरण जमा हो रहा है..." : "Submitting Registration..."}</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="w-5 h-5 text-emerald-200" />
-                  <span>पंजीकरण जमा करें / Submit &amp; Request Approval</span>
+                  <span>
+                    {language === "hi" ? "पंजीकरण जमा करें और स्वीकृति का अनुरोध करें" : "Submit & Request Approval"}
+                  </span>
                 </>
               )}
             </button>
@@ -628,7 +669,11 @@ function LMSRegisterContent() {
 
           <div className="flex items-center justify-center gap-1.5 text-[11px] text-gray-500">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span>You will be notified once the Administrator approves your enrollment for this course.</span>
+            <span>
+              {language === "hi"
+                ? "एडमिन द्वारा आपका नामांकन स्वीकृत होने पर आपको सूचित किया जाएगा।"
+                : "You will be notified once the Administrator approves your enrollment for this course."}
+            </span>
           </div>
         </form>
       )}

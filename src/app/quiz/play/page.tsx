@@ -1027,7 +1027,9 @@ function QuizPlayInner() {
       !classFormData.currentLocation.trim() ||
       !classFormData.nativePlace.trim()
     ) {
-      setFormError("कृपया सभी आवश्यक विवरण भरें / Please fill all the details.");
+      setFormError(
+        language === "hi" ? "कृपया सभी आवश्यक विवरण भरें।" : "Please fill all required details."
+      );
       return;
     }
 
@@ -1349,17 +1351,18 @@ function QuizPlayInner() {
 
               <div className="space-y-2 mb-6">
                 <span className="text-[11px] font-black tracking-widest uppercase px-3.5 py-1 rounded-full bg-amber-500/20 text-amber-900 border border-amber-400/50">
-                  निःशुल्क आध्यात्मिक कक्षाएँ • FREE SPIRITUAL SESSIONS
+                  {language === "hi" ? "निःशुल्क आध्यात्मिक कक्षाएँ" : "FREE SPIRITUAL SESSIONS"}
                 </span>
 
                 <h3 className="text-xl sm:text-2xl font-black text-[#2B0E03] leading-snug pt-3">
-                  क्या आप हमारी निःशुल्क कक्षाओं में भाग लेना चाहेंगे?
+                  {language === "hi"
+                    ? "क्या आप हमारी निःशुल्क कक्षाओं में भाग लेना चाहेंगे?"
+                    : "Would you like to attend our free classes?"}
                 </h3>
-                <p className="text-sm sm:text-base font-bold text-amber-900/90 italic">
-                  Would you like to attend our free classes?
-                </p>
                 <p className="text-xs text-stone-600 pt-1.5 max-w-sm mx-auto">
-                  भगवद्गीता एवं वैदिक जीवनशैली का प्रामाणिक ज्ञान प्राप्त करें (Online & Offline options available).
+                  {language === "hi"
+                    ? "भगवद्गीता एवं वैदिक जीवनशैली का प्रामाणिक ज्ञान प्राप्त करें (ऑनलाइन और ऑफ़लाइन विकल्प उपलब्ध)।"
+                    : "Learn authentic Bhagavad-gītā wisdom and Vedic lifestyle (Online & Offline options available)."}
                 </p>
               </div>
 
@@ -1370,7 +1373,7 @@ function QuizPlayInner() {
                   onClick={handleAcceptFreeClassOffer}
                   className="w-full py-3.5 px-4 rounded-xl font-black text-sm sm:text-base bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-lg shadow-emerald-700/25 transform active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  <span>हाँ / Yes</span>
+                  <span>{language === "hi" ? "हाँ" : "Yes"}</span>
                 </button>
 
                 <button
@@ -1378,7 +1381,7 @@ function QuizPlayInner() {
                   onClick={handleDeclineFreeClassOffer}
                   className="w-full py-3.5 px-4 rounded-xl font-bold text-sm sm:text-base bg-stone-200 hover:bg-stone-300 text-stone-800 border border-stone-300 transform active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  <span>नहीं / No</span>
+                  <span>{language === "hi" ? "नहीं" : "No"}</span>
                 </button>
               </div>
             </div>
@@ -1407,14 +1410,11 @@ function QuizPlayInner() {
               <div className="text-center pb-3 border-b border-amber-300/60 mb-4">
                 <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-500/20 text-amber-950 font-bold text-xs mb-1">
                   <span>🌿</span>
-                  <span>पंजीकरण फॉर्म • Registration Form</span>
+                  <span>{language === "hi" ? "पंजीकरण फ़ॉर्म" : "Registration Form"}</span>
                 </div>
                 <h3 className="text-lg sm:text-xl font-black text-[#2B0E03]">
-                  निःशुल्क कक्षाओं हेतु पंजीकरण
+                  {language === "hi" ? "निःशुल्क कक्षाओं हेतु पंजीकरण" : "Registration for Free Vedic Classes"}
                 </h3>
-                <p className="text-xs text-amber-900 font-semibold italic">
-                  Registration for Free Vedic Classes
-                </p>
               </div>
 
               {/* Mandatory Fields Error Alert */}
@@ -1431,13 +1431,17 @@ function QuizPlayInner() {
                     ✓
                   </div>
                   <h4 className="text-xl font-black text-emerald-900">
-                    पंजीकरण सफल! / Registration Successful!
+                    {language === "hi" ? "पंजीकरण सफल!" : "Registration Successful!"}
                   </h4>
                   <p className="text-xs sm:text-sm text-stone-600 max-w-sm mx-auto">
-                    आपका विवरण सफलतापूर्वक प्राप्त हो गया है। हमारी टीम शीघ्र ही आपसे संपर्क करेगी।
+                    {language === "hi"
+                      ? "आपका विवरण सफलतापूर्वक प्राप्त हो गया है। हमारी टीम शीघ्र ही आपसे संपर्क करेगी।"
+                      : "Your details have been received successfully. Our team will contact you shortly."}
                   </p>
                   <p className="text-xs text-amber-800 font-bold">
-                    आपको आपके परिणाम और प्रमाणपत्र पृष्ठ पर ले जाया जा रहा है...
+                    {language === "hi"
+                      ? "आपको आपके परिणाम और प्रमाण-पत्र पृष्ठ पर ले जाया जा रहा है..."
+                      : "Taking you to your score and certificate page..."}
                   </p>
                 </div>
               ) : (
@@ -1447,7 +1451,7 @@ function QuizPlayInner() {
                     {/* 1. Name */}
                     <div>
                       <label className="block text-[11px] sm:text-xs font-bold text-amber-950 mb-1">
-                        नाम / Name <span className="text-rose-600">*</span>
+                        {language === "hi" ? "नाम" : "Name"} <span className="text-rose-600">*</span>
                       </label>
                       <input
                         type="text"
@@ -1457,7 +1461,7 @@ function QuizPlayInner() {
                           setClassFormData({ ...classFormData, name: e.target.value });
                           if (formError) setFormError("");
                         }}
-                        placeholder="उदा. Gaur Chandra"
+                        placeholder={language === "hi" ? "उदा. गौर चंद्र" : "e.g. Gaur Chandra"}
                         className={`w-full px-3 py-2 text-xs sm:text-sm rounded-xl border focus:ring-1 focus:ring-amber-500 bg-white text-gray-900 outline-none ${
                           formError && !classFormData.name.trim() ? "border-rose-500 ring-1 ring-rose-400" : "border-amber-300 focus:border-amber-600"
                         }`}
@@ -1467,7 +1471,7 @@ function QuizPlayInner() {
                     {/* 2. Email (Focused automatically since Name is pre-filled) */}
                     <div>
                       <label className="block text-[11px] sm:text-xs font-bold text-amber-950 mb-1">
-                        ईमेल आईडी / Email ID <span className="text-rose-600">*</span>
+                        {language === "hi" ? "ईमेल आईडी" : "Email ID"} <span className="text-rose-600">*</span>
                       </label>
                       <input
                         ref={regEmailInputRef}
@@ -1489,17 +1493,22 @@ function QuizPlayInner() {
                     {/* 3. WhatsApp Number (Pre-filled from Quiz start form) */}
                     <div>
                       <label className="block text-[11px] sm:text-xs font-bold text-amber-950 mb-1">
-                        व्हाट्सएप नंबर / WhatsApp Number <span className="text-rose-600">*</span>
+                        {language === "hi" ? "व्हाट्सएप नंबर" : "WhatsApp Number"} <span className="text-rose-600">*</span>
                       </label>
                       <input
                         type="tel"
                         required
+                        inputMode="numeric"
+                        maxLength={10}
                         value={classFormData.whatsapp}
                         onChange={(e) => {
-                          setClassFormData({ ...classFormData, whatsapp: e.target.value });
+                          setClassFormData({
+                            ...classFormData,
+                            whatsapp: e.target.value.replace(/\D/g, "").slice(0, 10),
+                          });
                           if (formError) setFormError("");
                         }}
-                        placeholder="उदा. 9876543210"
+                        placeholder={language === "hi" ? "उदा. 9876543210" : "e.g. 9876543210"}
                         className={`w-full px-3 py-2 text-xs sm:text-sm rounded-xl border focus:ring-1 focus:ring-amber-500 bg-white text-gray-900 outline-none ${
                           formError && !classFormData.whatsapp.trim() ? "border-rose-500 ring-1 ring-rose-400" : "border-amber-300 focus:border-amber-600"
                         }`}
@@ -1509,7 +1518,7 @@ function QuizPlayInner() {
                     {/* 4. Gender (Male and Female only) */}
                     <div>
                       <label className="block text-[11px] sm:text-xs font-bold text-amber-950 mb-1">
-                        लिंग / Gender <span className="text-rose-600">*</span>
+                        {language === "hi" ? "लिंग" : "Gender"} <span className="text-rose-600">*</span>
                       </label>
                       <select
                         required
@@ -1522,16 +1531,16 @@ function QuizPlayInner() {
                           formError && !classFormData.gender ? "border-rose-500 ring-1 ring-rose-400" : "border-amber-300 focus:border-amber-600"
                         }`}
                       >
-                        <option value="">चुनें / Select</option>
-                        <option value="Male / पुरुष">Male / पुरुष</option>
-                        <option value="Female / महिला">Female / महिला</option>
+                        <option value="">{language === "hi" ? "चुनें" : "Select"}</option>
+                        <option value="Male">{language === "hi" ? "पुरुष" : "Male"}</option>
+                        <option value="Female">{language === "hi" ? "महिला" : "Female"}</option>
                       </select>
                     </div>
 
                     {/* 5. Age */}
                     <div>
                       <label className="block text-[11px] sm:text-xs font-bold text-amber-950 mb-1">
-                        आयु / Age <span className="text-rose-600">*</span>
+                        {language === "hi" ? "आयु" : "Age"} <span className="text-rose-600">*</span>
                       </label>
                       <input
                         type="number"
@@ -1543,7 +1552,7 @@ function QuizPlayInner() {
                           setClassFormData({ ...classFormData, age: e.target.value });
                           if (formError) setFormError("");
                         }}
-                        placeholder="उदा. 24"
+                        placeholder={language === "hi" ? "उदा. 24" : "e.g. 24"}
                         className={`w-full px-3 py-2 text-xs sm:text-sm rounded-xl border focus:ring-1 focus:ring-amber-500 bg-white text-gray-900 outline-none ${
                           formError && !classFormData.age.trim() ? "border-rose-500 ring-1 ring-rose-400" : "border-amber-300 focus:border-amber-600"
                         }`}
@@ -1553,7 +1562,7 @@ function QuizPlayInner() {
                     {/* 6. Language (English in English, Hindi in Hindi) */}
                     <div>
                       <label className="block text-[11px] sm:text-xs font-bold text-amber-950 mb-1">
-                        भाषा / Language <span className="text-rose-600">*</span>
+                        {language === "hi" ? "भाषा" : "Language"} <span className="text-rose-600">*</span>
                       </label>
                       <select
                         required
@@ -1566,16 +1575,16 @@ function QuizPlayInner() {
                           formError && !classFormData.language ? "border-rose-500 ring-1 ring-rose-400" : "border-amber-300 focus:border-amber-600"
                         }`}
                       >
-                        <option value="">चुनें / Select</option>
-                        <option value="English">English</option>
-                        <option value="हिन्दी">हिन्दी</option>
+                        <option value="">{language === "hi" ? "चुनें" : "Select"}</option>
+                        <option value="English">{language === "hi" ? "अंग्रेज़ी" : "English"}</option>
+                        <option value="Hindi">{language === "hi" ? "हिन्दी" : "Hindi"}</option>
                       </select>
                     </div>
 
                     {/* 7. Class Mode */}
                     <div>
                       <label className="block text-[11px] sm:text-xs font-bold text-amber-950 mb-1">
-                        कक्षा का माध्यम / Class Mode <span className="text-rose-600">*</span>
+                        {language === "hi" ? "कक्षा का माध्यम" : "Class Mode"} <span className="text-rose-600">*</span>
                       </label>
                       <select
                         required
@@ -1588,16 +1597,16 @@ function QuizPlayInner() {
                           formError && !classFormData.classMode ? "border-rose-500 ring-1 ring-rose-400" : "border-amber-300 focus:border-amber-600"
                         }`}
                       >
-                        <option value="">चुनें / Select</option>
-                        <option value="ऑनलाइन / Online">ऑनलाइन / Online</option>
-                        <option value="ऑफ़लाइन / Offline">ऑफ़लाइन / Offline</option>
+                        <option value="">{language === "hi" ? "चुनें" : "Select"}</option>
+                        <option value="Online">{language === "hi" ? "ऑनलाइन" : "Online"}</option>
+                        <option value="Offline">{language === "hi" ? "ऑफ़लाइन" : "Offline"}</option>
                       </select>
                     </div>
 
                     {/* 8. Occupation (Student, Professional, Businessman) */}
                     <div>
                       <label className="block text-[11px] sm:text-xs font-bold text-amber-950 mb-1">
-                        व्यवसाय / Occupation <span className="text-rose-600">*</span>
+                        {language === "hi" ? "व्यवसाय" : "Occupation"} <span className="text-rose-600">*</span>
                       </label>
                       <select
                         required
@@ -1610,17 +1619,17 @@ function QuizPlayInner() {
                           formError && !classFormData.occupation ? "border-rose-500 ring-1 ring-rose-400" : "border-amber-300 focus:border-amber-600"
                         }`}
                       >
-                        <option value="">चुनें / Select</option>
-                        <option value="छात्र / Student">छात्र / Student</option>
-                        <option value="कामकाजी पेशेवर / Professional">कामकाजी पेशेवर / Professional</option>
-                        <option value="व्यवसायी / Businessman">व्यवसायी / Businessman</option>
+                        <option value="">{language === "hi" ? "चुनें" : "Select"}</option>
+                        <option value="Student">{language === "hi" ? "छात्र" : "Student"}</option>
+                        <option value="Professional">{language === "hi" ? "कामकाजी पेशेवर" : "Professional"}</option>
+                        <option value="Businessman">{language === "hi" ? "व्यवसायी" : "Businessman"}</option>
                       </select>
                     </div>
 
                     {/* 9. Currently Staying */}
                     <div>
                       <label className="block text-[11px] sm:text-xs font-bold text-amber-950 mb-1">
-                        वर्तमान निवास / Currently Staying <span className="text-rose-600">*</span>
+                        {language === "hi" ? "वर्तमान निवास" : "Currently Staying"} <span className="text-rose-600">*</span>
                       </label>
                       <input
                         type="text"
@@ -1630,7 +1639,7 @@ function QuizPlayInner() {
                           setClassFormData({ ...classFormData, currentLocation: e.target.value });
                           if (formError) setFormError("");
                         }}
-                        placeholder="उदा. Pune / Mumbai / Delhi"
+                        placeholder={language === "hi" ? "उदा. पुणे / मुंबई / दिल्ली" : "e.g. Pune / Mumbai / Delhi"}
                         className={`w-full px-3 py-2 text-xs sm:text-sm rounded-xl border focus:ring-1 focus:ring-amber-500 bg-white text-gray-900 outline-none ${
                           formError && !classFormData.currentLocation.trim() ? "border-rose-500 ring-1 ring-rose-400" : "border-amber-300 focus:border-amber-600"
                         }`}
@@ -1640,7 +1649,7 @@ function QuizPlayInner() {
                     {/* 10. Native Place */}
                     <div>
                       <label className="block text-[11px] sm:text-xs font-bold text-amber-950 mb-1">
-                        मूल स्थान / Native Place <span className="text-rose-600">*</span>
+                        {language === "hi" ? "मूल स्थान" : "Native Place"} <span className="text-rose-600">*</span>
                       </label>
                       <input
                         type="text"
@@ -1650,7 +1659,7 @@ function QuizPlayInner() {
                           setClassFormData({ ...classFormData, nativePlace: e.target.value });
                           if (formError) setFormError("");
                         }}
-                        placeholder="उदा. Varanasi / Jaipur / Kolkata"
+                        placeholder={language === "hi" ? "उदा. वाराणसी / जयपुर / कोलकाता" : "e.g. Varanasi / Jaipur / Kolkata"}
                         className={`w-full px-3 py-2 text-xs sm:text-sm rounded-xl border focus:ring-1 focus:ring-amber-500 bg-white text-gray-900 outline-none ${
                           formError && !classFormData.nativePlace.trim() ? "border-rose-500 ring-1 ring-rose-400" : "border-amber-300 focus:border-amber-600"
                         }`}
@@ -1667,7 +1676,11 @@ function QuizPlayInner() {
                       className="w-full py-3.5 px-6 rounded-2xl font-black text-sm sm:text-base bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 hover:from-amber-700 text-white shadow-xl shadow-amber-700/25 flex items-center justify-center gap-2 cursor-pointer transition-all transform active:scale-98"
                     >
                       <Sparkles className="w-4 h-4 text-amber-200" />
-                      <span>{classFormSubmitting ? "जमा हो रहा है... / Submitting..." : "पंजीकरण जमा करें / Submit Registration"}</span>
+                      <span>
+                        {classFormSubmitting
+                          ? (language === "hi" ? "जमा हो रहा है..." : "Submitting...")
+                          : (language === "hi" ? "पंजीकरण जमा करें" : "Submit Registration")}
+                      </span>
                     </button>
                   </div>
                 </form>

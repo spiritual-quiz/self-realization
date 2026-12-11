@@ -204,7 +204,11 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
                 </div>
                 <div className="flex justify-between">
                   <span className="font-semibold">{language === "hi" ? "प्रारूप:" : "Mode:"}</span>
-                  <span className="capitalize">{isLmsCourse ? "Self-Paced E-Learning" : preferredMode.replace("_", " ")}</span>
+                  <span className="capitalize">
+                    {isLmsCourse
+                      ? (language === "hi" ? "ई-लर्निंग पाठ्यक्रम" : "Self-Paced E-Learning")
+                      : preferredMode.replace("_", " ")}
+                  </span>
                 </div>
                 {classItem.venue && (
                   <div className="flex justify-between">
@@ -215,7 +219,7 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
                 {classItem.isPaid && (
                   <div className="flex justify-between text-emerald-700 font-bold">
                     <span>{language === "hi" ? "भुगतान स्थिति:" : "Payment Status:"}</span>
-                    <span>Test Completed ({classItem.price})</span>
+                    <span>{language === "hi" ? `सफल (${classItem.price})` : `Confirmed (${classItem.price})`}</span>
                   </div>
                 )}
               </div>
@@ -243,7 +247,7 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
                       className="w-full py-3 px-4 rounded-xl font-black text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 transition-all shadow-md flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer hover:scale-[1.02]"
                     >
                       <span>💬</span>
-                      <span>{language === "hi" ? "व्हाट्सएप ग्रुप से जुड़ें (Join WhatsApp Group)" : "Join WhatsApp Group Now"}</span>
+                      <span>{language === "hi" ? "व्हाट्सएप ग्रुप से जुड़ें" : "Join WhatsApp Group Now"}</span>
                     </a>
 
                     <div className="pt-1">
@@ -268,7 +272,7 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
                 onClick={onClose}
                 className="w-full py-2.5 px-4 rounded-xl font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition-all text-xs sm:text-sm cursor-pointer"
               >
-                {language === "hi" ? "पूर्ण (Close Window)" : "Done (Close Window)"}
+                {language === "hi" ? "बंद करें" : "Close Window"}
               </button>
             </div>
           ) : (
@@ -283,7 +287,7 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. Radheshyam Sharma"
+                  placeholder={language === "hi" ? "उदा. राधेश्याम शर्मा" : "e.g. Radheshyam Sharma"}
                   className="w-full px-3 py-2 rounded-xl border border-gray-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-hidden text-xs sm:text-sm"
                 />
               </div>
@@ -333,7 +337,7 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
                         : "border-gray-300 text-gray-600 hover:bg-gray-50"
                     }`}
                   >
-                    <span>💻 Online Zoom</span>
+                    <span>{language === "hi" ? "💻 ऑनलाइन ज़ूम" : "💻 Online Zoom"}</span>
                   </button>
                   <button
                     type="button"
@@ -344,7 +348,7 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
                         : "border-gray-300 text-gray-600 hover:bg-gray-50"
                     }`}
                   >
-                    <span>🛕 Temple In-Person</span>
+                    <span>{language === "hi" ? "🛕 मंदिर प्रत्यक्ष कक्षा" : "🛕 Temple In-Person"}</span>
                   </button>
                 </div>
               </div>
