@@ -280,6 +280,45 @@ const QUIZ_THEMES: QuizThemeCombination[] = [
   },
 ];
 
+const POSITIONAL_OPTION_PATTERN =
+  /\b(all of the above|none of the above|both [a-d] and [a-d]|above all)\b|उपरोक्त सभी|इनमें से कोई नहीं|दोनों/i;
+
+function shuffleQuestionOptions(q: ParsedQuizQuestion): ParsedQuizQuestion {
+  const keys: Array<"A" | "B" | "C" | "D"> = ["A", "B", "C", "D"];
+  if (!q?.options) return q;
+
+  // Preserve order if an option references positional wording like "All of the above"
+  const hasPositionalOption = keys.some((k) => {
+    const opt = q.options[k];
+    return (
+      POSITIONAL_OPTION_PATTERN.test(opt?.en || "") ||
+      POSITIONAL_OPTION_PATTERN.test(opt?.hi || "")
+    );
+  });
+  if (hasPositionalOption) return q;
+
+  const pairs = keys.map((k) => ({ origKey: k, opt: q.options[k] }));
+  for (let i = pairs.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pairs[i], pairs[j]] = [pairs[j], pairs[i]];
+  }
+
+  const newOptions = {
+    A: pairs[0].opt,
+    B: pairs[1].opt,
+    C: pairs[2].opt,
+    D: pairs[3].opt,
+  };
+  const newCorrectIdx = pairs.findIndex((p) => p.origKey === q.correctAnswer);
+  const newCorrectAnswer = newCorrectIdx >= 0 ? keys[newCorrectIdx] : q.correctAnswer;
+
+  return {
+    ...q,
+    options: newOptions,
+    correctAnswer: newCorrectAnswer,
+  };
+}
+
 function QuizPlayInner() {
   const { language } = useLanguage();
   const searchParams = useSearchParams();
@@ -292,6 +331,8 @@ function QuizPlayInner() {
   const [, setImageLibTick] = useState(0);
   const [attendeeDocId, setAttendeeDocId] = useState<string | null>(null);
   const [quizStarted, setQuizStarted] = useState(false);
+  const quizStartedRef = useRef(false);
+  quizStartedRef.current = quizStarted;
 
   // Quiz Content & Admin Config State
   const [quizTitle, setQuizTitle] = useState("Bhagavad-gītā Wisdom Challenge");
@@ -546,7 +587,9 @@ function QuizPlayInner() {
               if (dynamicTitle && !titleFromParam) {
                 setQuizTitle(dynamicTitle);
               }
-              setQuestions(selected.questions || []);
+              if (!quizStartedRef.current) {
+                setQuestions(selected.questions || []);
+              }
               if (selected.timerSeconds !== undefined) {
                 setTimerDuration(Number(selected.timerSeconds));
                 setTimeLeft(Number(selected.timerSeconds));
@@ -597,7 +640,9 @@ function QuizPlayInner() {
             if (dynamicTitle && !titleFromParam) {
               setQuizTitle(dynamicTitle);
             }
-            setQuestions(data.questions || []);
+            if (!quizStartedRef.current) {
+              setQuestions(data.questions || []);
+            }
             if (data.timerSeconds !== undefined) {
               setTimerDuration(Number(data.timerSeconds));
               setTimeLeft(Number(data.timerSeconds));
@@ -639,7 +684,9 @@ function QuizPlayInner() {
       }
 
       const res = parseCSVToQuestions(SAMPLE_CSV_CONTENT);
-      setQuestions(res.questions);
+      if (!quizStartedRef.current) {
+        setQuestions(res.questions);
+      }
       setTimerDuration(10);
       setTimeLeft(10);
     };
@@ -675,8 +722,9 @@ function QuizPlayInner() {
     }
     setQuizPhoneError("");
 
-    // Approach B: Pick a fresh surprise theme combination on every quiz start
+    // Approach B: Pick a fresh surprise theme combination & jumble options on every quiz start
     setActiveTheme(QUIZ_THEMES[Math.floor(Math.random() * QUIZ_THEMES.length)]);
+    setQuestions((prev) => prev.map(shuffleQuestionOptions));
 
     // Unlock Web Audio context & audio elements on user interaction (vital for Mobile browsers)
     try {
@@ -2039,9 +2087,14 @@ function QuizPlayInner() {
               activeWaCard.image ||
               "/images/deities/rv2.jpg";
             return (
-              <div className="rounded-2xl bg-white/10 backdrop-blur-md border-2 border-emerald-400/80 p-4 sm:p-5 flex flex-col md:flex-row items-center justify-between gap-4 shadow-[0_0_25px_rgba(16,185,129,0.28)]">
+              <div
+                style={{
+                  background: "linear-gradient(135deg, #FFFBEB 0%, #FFFFFF 52%, #ECFDF5 100%)",
+                }}
+                className="rounded-2xl border-2 border-amber-400 ring-2 ring-amber-300/60 p-4 sm:p-5 flex flex-col md:flex-row items-center justify-between gap-4 shadow-[0_0_32px_rgba(251,191,36,0.45)]"
+              >
                 <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-                  <div className="w-full sm:w-36 aspect-video rounded-xl overflow-hidden border-2 border-amber-300 shrink-0 bg-slate-900">
+                  <div className="w-full sm:w-40 aspect-video rounded-xl overflow-hidden border-2 border-amber-400 shadow-md shrink-0 bg-slate-900">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={waThumb}
@@ -2049,15 +2102,16 @@ function QuizPlayInner() {
                       className="w-full h-full object-cover object-top"
                     />
                   </div>
-                  <div className="space-y-1">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500 text-stone-950 text-[10px] font-black uppercase tracking-wider">
+                  <div className="space-y-1.5">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-black uppercase tracking-wider shadow-xs">
+                      <span className="w-2 h-2 rounded-full bg-amber-300 animate-pulse" />
                       <MessageCircle className="w-3 h-3" />
                       <span>{activeWaCard.badgeText || "Daily Darshan • WhatsApp Channel"}</span>
                     </span>
-                    <h4 className="text-base sm:text-lg font-black text-white leading-snug">
+                    <h4 className="text-base sm:text-lg font-black text-emerald-950 leading-snug">
                       {activeWaCard.title}
                     </h4>
-                    <p className="text-xs text-emerald-100 leading-relaxed max-w-xl">
+                    <p className="text-xs sm:text-sm font-medium text-slate-700 leading-relaxed max-w-xl">
                       {activeWaCard.description}
                     </p>
                   </div>
@@ -2066,7 +2120,7 @@ function QuizPlayInner() {
                   href={activeWaCard.whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full md:w-auto px-6 py-3 rounded-xl font-black text-xs sm:text-sm bg-gradient-to-r from-emerald-400 via-green-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 text-stone-950 shadow-lg flex items-center justify-center gap-2 shrink-0 transition-transform hover:-translate-y-0.5"
+                  className="w-full md:w-auto px-6 py-3 rounded-xl font-black text-xs sm:text-sm bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 hover:to-teal-500 text-white shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 shrink-0 transition-transform hover:-translate-y-0.5"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>{activeWaCard.buttonText || "Join Daily Darshan"}</span>
