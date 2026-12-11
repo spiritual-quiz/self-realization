@@ -81,7 +81,6 @@ export default function ProtectedVideoPlayer({
   const didAutoResumeRef = useRef<boolean>(false);
   const subtitlesEnabledRef = useRef<boolean>(false);
   const savedSubtitleTrackRef = useRef<any>(null);
-  const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tapBadgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onWatchProgressRef = useRef(onWatchProgress);
   onWatchProgressRef.current = onWatchProgress;
@@ -92,7 +91,6 @@ export default function ProtectedVideoPlayer({
   const [customUrl, setCustomUrl] = useState<string | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isSeekingOrTransitioning, setIsSeekingOrTransitioning] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [tapRevealBadge, setTapRevealBadge] = useState(false);
   const [isEnded, setIsEnded] = useState(false);
@@ -180,14 +178,6 @@ export default function ProtectedVideoPlayer({
     return false;
   }, []);
 
-  const triggerTransitionShield = useCallback((maxMs = 950) => {
-    setIsSeekingOrTransitioning(true);
-    if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
-    transitionTimerRef.current = setTimeout(() => {
-      setIsSeekingOrTransitioning(false);
-    }, maxMs);
-  }, []);
-
   const revealProgressBriefly = useCallback(() => {
     setTapRevealBadge(true);
     if (tapBadgeTimerRef.current) clearTimeout(tapBadgeTimerRef.current);
@@ -196,10 +186,9 @@ export default function ProtectedVideoPlayer({
     }, 3000);
   }, []);
 
-  // Cleanup UI transition timers
+  // Cleanup UI timers
   useEffect(() => {
     return () => {
-      if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
       if (tapBadgeTimerRef.current) clearTimeout(tapBadgeTimerRef.current);
     };
   }, []);
@@ -375,23 +364,13 @@ export default function ProtectedVideoPlayer({
               } else {
                 didAutoResumeRef.current = true;
               }
-              if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
-              transitionTimerRef.current = setTimeout(() => {
-                setIsSeekingOrTransitioning(false);
-              }, 260);
-            } else if (state === window.YT.PlayerState.BUFFERING) {
-              setIsSeekingOrTransitioning(true);
             } else if (state === window.YT.PlayerState.PAUSED) {
               setIsPlaying(false);
-              if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
-              setIsSeekingOrTransitioning(false);
               const cur = ev.target?.getCurrentTime?.() || currentTime;
               emitProgress(cur, dur);
             } else if (state === window.YT.PlayerState.ENDED) {
               setIsPlaying(false);
               setIsEnded(true);
-              if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
-              setIsSeekingOrTransitioning(false);
               emitProgress(dur || maxWatchedRef.current, dur, true);
             }
           },
@@ -533,15 +512,11 @@ export default function ProtectedVideoPlayer({
     revealProgressBriefly();
     try {
       if (isPlaying) {
-        // Flip immediately so opaque pause cover hides YouTube pause UI instantly
         setIsPlaying(false);
-        if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
-        setIsSeekingOrTransitioning(false);
         player.pauseVideo();
       } else {
         setAutoPauseNotice(null);
         setIsEnded(false);
-        triggerTransitionShield(1400);
         setIsPlaying(true);
         player.playVideo();
       }
@@ -570,9 +545,6 @@ export default function ProtectedVideoPlayer({
         setSkipNotice("⏩ Fast-forwarding is disabled until you watch the full session.");
         setTimeout(() => setSkipNotice(null), 3500);
       }
-      if (isPlaying) {
-        triggerTransitionShield(1100);
-      }
       player.seekTo(next, true);
       setCurrentTime(next);
     } catch (e) {}
@@ -585,9 +557,6 @@ export default function ProtectedVideoPlayer({
       target = maxWatchedRef.current;
       setSkipNotice("⏩ Cannot skip ahead — please watch the complete session to unlock the quiz.");
       setTimeout(() => setSkipNotice(null), 3500);
-    }
-    if (isPlaying) {
-      triggerTransitionShield(1100);
     }
     setCurrentTime(target);
     try {
@@ -743,20 +712,6 @@ export default function ProtectedVideoPlayer({
               </div>
             </div>
 
-            {/* Opaque Seeking / Buffering Transition Shield (Blocks YouTube "More videos", Logo & Link Icon during seeks/resume) */}
-            {isPlaying && isSeekingOrTransitioning && !attendancePromptOpen && (
-              <div
-                onClick={togglePlay}
-                onContextMenu={(e) => e.preventDefault()}
-                className="absolute inset-0 z-30 bg-[#09090b] flex flex-col items-center justify-center gap-2.5 cursor-pointer"
-              >
-                <Loader2 className="w-9 h-9 animate-spin text-amber-400" />
-                <span className="text-xs font-bold text-amber-200 tracking-wide">
-                  Syncing Session Playback...
-                </span>
-              </div>
-            )}
-
             {/* Skip Ahead / Auto-Pause Notice Banner */}
             {(skipNotice || autoPauseNotice) && !attendancePromptOpen && (
               <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-xl bg-amber-950/95 border border-amber-400 text-amber-100 text-xs font-bold shadow-xl flex items-center gap-2 max-w-[92%] text-center">
@@ -795,12 +750,14 @@ export default function ProtectedVideoPlayer({
               </div>
             )}
 
-            {/* Paused / Initial / Ended Clean Opaque Cover Overlay (Completely hides YouTube native chrome) */}
+            {/* Paused / Initial / Ended Non-Blocking Overlay (Preserves paused frame with click shield) */}
             {!isPlaying && !attendancePromptOpen && (
               <div
                 onClick={togglePlay}
                 onContextMenu={(e) => e.preventDefault()}
-                className="absolute inset-0 z-30 bg-gradient-to-br from-[#0B1320] via-[#090D16] to-[#062C22] flex flex-col items-center justify-center gap-3 p-4 cursor-pointer transition-opacity"
+                className={`absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 p-4 cursor-pointer transition-opacity ${
+                  !isReady ? "bg-black/75" : "bg-black/15"
+                }`}
               >
                 <button
                   type="button"
