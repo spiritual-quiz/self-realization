@@ -478,10 +478,6 @@ export default function StudentDashboardPage() {
                           alt={titleStr}
                           className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none" />
-                        <span className="absolute bottom-2 right-2 text-[10px] font-bold text-amber-200 bg-black/65 px-2 py-0.5 rounded-md border border-amber-400/30">
-                          {q.category || (language === "hi" ? "वैदिक क्विज़" : "Vedic Quiz")}
-                        </span>
                       </div>
                     </div>
 
