@@ -46,6 +46,7 @@ import { generateQuizCertificatePdf } from "@/lib/pdf/certificateGenerator";
 import { db } from "@/lib/firebase/client";
 import { doc, getDoc, collection, addDoc, updateDoc } from "firebase/firestore";
 import { resolveImageUrlByTag } from "@/lib/imageLibrary";
+import { resolveAudioUrlAsync } from "@/lib/audioLibrary";
 import { getLocalizedQuizText } from "@/lib/cardAccents";
 import {
   WhatsappCommunityCard,
@@ -553,21 +554,30 @@ function QuizPlayInner() {
                 setBgMusicVolume(Number(selected.bgMusicVolume));
               }
               if (selected.bgMusicUrl && typeof window !== "undefined") {
-                const customBg = new Audio(selected.bgMusicUrl);
-                customBg.preload = "auto";
-                attachAudioLoop(customBg);
-                customBg.volume = selected.bgMusicVolume !== undefined ? Number(selected.bgMusicVolume) : 0.35;
-                bgAudioRef.current = customBg;
+                const resolvedBg = await resolveAudioUrlAsync(selected.bgMusicUrl);
+                if (resolvedBg) {
+                  const customBg = new Audio(resolvedBg);
+                  customBg.preload = "auto";
+                  attachAudioLoop(customBg);
+                  customBg.volume = selected.bgMusicVolume !== undefined ? Number(selected.bgMusicVolume) : 0.35;
+                  bgAudioRef.current = customBg;
+                }
               }
               if (selected.correctSoundUrl && typeof window !== "undefined") {
-                const customCorrect = new Audio(selected.correctSoundUrl);
-                customCorrect.preload = "auto";
-                correctAudioRef.current = customCorrect;
+                const resolvedCorrect = await resolveAudioUrlAsync(selected.correctSoundUrl);
+                if (resolvedCorrect) {
+                  const customCorrect = new Audio(resolvedCorrect);
+                  customCorrect.preload = "auto";
+                  correctAudioRef.current = customCorrect;
+                }
               }
               if (selected.wrongSoundUrl && typeof window !== "undefined") {
-                const customWrong = new Audio(selected.wrongSoundUrl);
-                customWrong.preload = "auto";
-                wrongAudioRef.current = customWrong;
+                const resolvedWrong = await resolveAudioUrlAsync(selected.wrongSoundUrl);
+                if (resolvedWrong) {
+                  const customWrong = new Audio(resolvedWrong);
+                  customWrong.preload = "auto";
+                  wrongAudioRef.current = customWrong;
+                }
               }
               return;
             }
@@ -595,21 +605,30 @@ function QuizPlayInner() {
               setBgMusicVolume(Number(data.bgMusicVolume));
             }
             if (data.bgMusicUrl && typeof window !== "undefined") {
-              const customBg = new Audio(data.bgMusicUrl);
-              customBg.preload = "auto";
-              attachAudioLoop(customBg);
-              customBg.volume = data.bgMusicVolume !== undefined ? Number(data.bgMusicVolume) : 0.35;
-              bgAudioRef.current = customBg;
+              const resolvedBg = await resolveAudioUrlAsync(data.bgMusicUrl);
+              if (resolvedBg) {
+                const customBg = new Audio(resolvedBg);
+                customBg.preload = "auto";
+                attachAudioLoop(customBg);
+                customBg.volume = data.bgMusicVolume !== undefined ? Number(data.bgMusicVolume) : 0.35;
+                bgAudioRef.current = customBg;
+              }
             }
             if (data.correctSoundUrl && typeof window !== "undefined") {
-              const customCorrect = new Audio(data.correctSoundUrl);
-              customCorrect.preload = "auto";
-              correctAudioRef.current = customCorrect;
+              const resolvedCorrect = await resolveAudioUrlAsync(data.correctSoundUrl);
+              if (resolvedCorrect) {
+                const customCorrect = new Audio(resolvedCorrect);
+                customCorrect.preload = "auto";
+                correctAudioRef.current = customCorrect;
+              }
             }
             if (data.wrongSoundUrl && typeof window !== "undefined") {
-              const customWrong = new Audio(data.wrongSoundUrl);
-              customWrong.preload = "auto";
-              wrongAudioRef.current = customWrong;
+              const resolvedWrong = await resolveAudioUrlAsync(data.wrongSoundUrl);
+              if (resolvedWrong) {
+                const customWrong = new Audio(resolvedWrong);
+                customWrong.preload = "auto";
+                wrongAudioRef.current = customWrong;
+              }
             }
             return;
           }

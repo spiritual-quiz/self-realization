@@ -71,9 +71,14 @@ import {
   DEFAULT_BG_MUSIC, 
   DEFAULT_CORRECT_SOUNDS, 
   DEFAULT_WRONG_SOUNDS, 
-  getStoredAudioLibrary, 
-  saveAudioTrack, 
-  deleteAudioTrack 
+  getStoredAudioLibrary,
+  fetchAudioLibraryFromFirestore,
+  saveAudioTrack,
+  saveAudioTrackAsync,
+  deleteAudioTrack,
+  deleteAudioTrackAsync,
+  toFirestoreSafeAudioRef,
+  resolveAudioUrlAsync,
 } from "@/lib/audioLibrary";
 import { 
   ImageAsset, 
@@ -169,6 +174,10 @@ export default function AdminDashboardPage() {
   const [newAudioTitle, setNewAudioTitle] = useState("");
   const [newAudioUrl, setNewAudioUrl] = useState("");
   const [audioUploading, setAudioUploading] = useState(false);
+  const [audioSaving, setAudioSaving] = useState(false);
+  const [selectedAudioFileInfo, setSelectedAudioFileInfo] = useState("");
+  const [audioStatusMsg, setAudioStatusMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const audioLibraryFileRef = useRef<HTMLInputElement>(null);
 
   // Devotional Image Library State (Separate Banner vs Question images)
   const [imageAssets, setImageAssets] = useState<ImageAsset[]>(DEFAULT_IMAGE_LIBRARY);
@@ -544,7 +553,7 @@ export default function AdminDashboardPage() {
   const handleAudioUpload = (file: File, target: "bg" | "correct" | "wrong" | "edit-bg" | "edit-correct" | "edit-wrong") => {
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
       const dataUrl = e.target?.result as string;
       const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
       const trackType: "bg" | "correct" | "wrong" = target.includes("bg") ? "bg" : target.includes("correct") ? "correct" : "wrong";
@@ -555,18 +564,20 @@ export default function AdminDashboardPage() {
         url: dataUrl,
         type: trackType
       };
-      saveAudioTrack(track);
-      const lib = getStoredAudioLibrary();
-      setBgTracks(lib.bgTracks);
-      setCorrectSounds(lib.correctSounds);
-      setWrongSounds(lib.wrongSounds);
+      const { bundle } = await saveAudioTrackAsync(track);
+      setBgTracks(bundle.bgTracks);
+      setCorrectSounds(bundle.correctSounds);
+      setWrongSounds(bundle.wrongSounds);
 
-      if (target === "bg") setBgMusicUrl(dataUrl);
-      else if (target === "correct") setCorrectSoundUrl(dataUrl);
-      else if (target === "wrong") setWrongSoundUrl(dataUrl);
-      else if (target === "edit-bg") setEditBgMusicUrl(dataUrl);
-      else if (target === "edit-correct") setEditCorrectSoundUrl(dataUrl);
-      else if (target === "edit-wrong") setEditWrongSoundUrl(dataUrl);
+      const savedList = trackType === "bg" ? bundle.bgTracks : trackType === "correct" ? bundle.correctSounds : bundle.wrongSounds;
+      const savedUrl = savedList.find((t) => t.id === track.id)?.url || dataUrl;
+
+      if (target === "bg") setBgMusicUrl(savedUrl);
+      else if (target === "correct") setCorrectSoundUrl(savedUrl);
+      else if (target === "wrong") setWrongSoundUrl(savedUrl);
+      else if (target === "edit-bg") setEditBgMusicUrl(savedUrl);
+      else if (target === "edit-correct") setEditCorrectSoundUrl(savedUrl);
+      else if (target === "edit-wrong") setEditWrongSoundUrl(savedUrl);
     };
     reader.readAsDataURL(file);
   };
@@ -804,7 +815,7 @@ export default function AdminDashboardPage() {
         setWhatsappCardsList(waCards);
       } catch (e) {}
 
-      const audioLib = getStoredAudioLibrary();
+      const audioLib = await fetchAudioLibraryFromFirestore();
       setBgTracks(audioLib.bgTracks);
       setCorrectSounds(audioLib.correctSounds);
       setWrongSounds(audioLib.wrongSounds);
@@ -838,62 +849,107 @@ export default function AdminDashboardPage() {
   // --- AUDIO LIBRARY HANDLERS (Requirement: Upload background music, right & wrong answer music) ---
   const handleUploadAudioFileToLibrary = (file: File) => {
     if (!file) return;
+    setAudioStatusMsg(null);
     setAudioUploading(true);
+    const sizeLabel = file.size >= 1024 * 1024
+      ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
+      : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+    setSelectedAudioFileInfo(`${file.name} (${sizeLabel})`);
+
     const reader = new FileReader();
     reader.onload = (e) => {
       const dataUrl = e.target?.result as string;
+      if (!dataUrl) {
+        setAudioStatusMsg({ type: "error", text: "Could not read audio file data." });
+        setAudioUploading(false);
+        return;
+      }
       setNewAudioUrl(dataUrl);
-      if (!newAudioTitle) {
+      if (!newAudioTitle.trim()) {
         setNewAudioTitle(file.name.replace(/\.[^/.]+$/, ""));
       }
-      if (!newAudioName) {
+      if (!newAudioName.trim()) {
         setNewAudioName(file.name.replace(/\.[^/.]+$/, "").toLowerCase().replace(/[^a-z0-9_-]/g, "-"));
       }
       setAudioUploading(false);
     };
     reader.onerror = () => {
-      alert("Could not read audio file.");
+      setAudioStatusMsg({ type: "error", text: "Could not read this audio file. Please try another MP3 or WAV file." });
       setAudioUploading(false);
     };
     reader.readAsDataURL(file);
   };
 
-  const handleSaveAudioTrack = () => {
-    if (!newAudioTitle.trim()) {
-      alert("Please enter a title for this audio track.");
+  const handleSaveAudioTrack = async () => {
+    setAudioStatusMsg(null);
+    if (audioUploading) {
+      setAudioStatusMsg({ type: "error", text: "Audio file is still loading. Please wait a second and try again." });
       return;
     }
     if (!newAudioUrl.trim()) {
-      alert("Please upload an audio file or select one.");
+      setAudioStatusMsg({ type: "error", text: "Please select an MP3/WAV audio file first." });
       return;
     }
-    const track: AudioTrack = {
-      id: `audio-${Date.now()}`,
-      name: newAudioName.trim() || newAudioTitle.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "-"),
-      title: newAudioTitle.trim(),
-      url: newAudioUrl.trim(),
-      type: audioUploadType
-    };
-    saveAudioTrack(track);
-    const lib = getStoredAudioLibrary();
-    setBgTracks(lib.bgTracks);
-    setCorrectSounds(lib.correctSounds);
-    setWrongSounds(lib.wrongSounds);
-    setNewAudioTitle("");
-    setNewAudioName("");
-    setNewAudioUrl("");
+    const fallbackTitle = selectedAudioFileInfo
+      ? selectedAudioFileInfo.replace(/\s*\([^)]*\)\s*$/, "").replace(/\.[^/.]+$/, "")
+      : "Custom Audio Track";
+    const finalTitle = newAudioTitle.trim() || fallbackTitle;
+    const targetType = audioUploadType;
+
+    setAudioSaving(true);
+    try {
+      const track: AudioTrack = {
+        id: `audio-${Date.now()}`,
+        name: newAudioName.trim() || finalTitle.toLowerCase().replace(/[^a-z0-9_-]/g, "-") || `track-${Date.now()}`,
+        title: finalTitle,
+        url: newAudioUrl.trim(),
+        type: targetType,
+      };
+      const { bundle, cloudSynced } = await saveAudioTrackAsync(track);
+      setBgTracks(bundle.bgTracks);
+      setCorrectSounds(bundle.correctSounds);
+      setWrongSounds(bundle.wrongSounds);
+
+      setNewAudioTitle("");
+      setNewAudioName("");
+      setNewAudioUrl("");
+      setSelectedAudioFileInfo("");
+      if (audioLibraryFileRef.current) {
+        audioLibraryFileRef.current.value = "";
+      }
+
+      const categoryLabel =
+        targetType === "bg"
+          ? "Background Music"
+          : targetType === "correct"
+          ? "Right Answer Sounds"
+          : "Wrong Answer Sounds";
+      setAudioStatusMsg({
+        type: "success",
+        text: cloudSynced
+          ? `Added "${finalTitle}" to ${categoryLabel} and synced to cloud library.`
+          : `Added "${finalTitle}" to ${categoryLabel} in your browser Audio Library.`,
+      });
+    } catch (err: any) {
+      setAudioStatusMsg({
+        type: "error",
+        text: err?.message || "Failed to save audio track. Please try again.",
+      });
+    } finally {
+      setAudioSaving(false);
+    }
   };
 
-  const handleDeleteAudioTrack = (idOrUrl: string, type: "bg" | "correct" | "wrong") => {
+  const handleDeleteAudioTrack = async (idOrUrl: string, type: "bg" | "correct" | "wrong") => {
     const list = type === "bg" ? bgTracks : type === "correct" ? correctSounds : wrongSounds;
     const found = list.find(t => t.id === idOrUrl || t.url === idOrUrl);
     if (found) {
-      deleteAudioTrack(found.id, type);
-      deleteAudioTrack(found.url, type);
+      await deleteAudioTrackAsync(found.id, type);
+      await deleteAudioTrackAsync(found.url, type);
     } else {
-      deleteAudioTrack(idOrUrl, type);
+      await deleteAudioTrackAsync(idOrUrl, type);
     }
-    const lib = getStoredAudioLibrary();
+    const lib = await fetchAudioLibraryFromFirestore();
     setBgTracks(lib.bgTracks);
     setCorrectSounds(lib.correctSounds);
     setWrongSounds(lib.wrongSounds);
@@ -1055,10 +1111,24 @@ export default function AdminDashboardPage() {
     setEditCorrectSoundUrl(quiz.correctSoundUrl || "/audio/correct.mp3");
     setEditWrongSoundUrl(quiz.wrongSoundUrl || "/audio/wrong.mp3");
     setEditBgMusicVolume(quiz.bgMusicVolume !== undefined ? Number(quiz.bgMusicVolume) : 0.35);
+    Promise.all([
+      resolveAudioUrlAsync(quiz.bgMusicUrl),
+      resolveAudioUrlAsync(quiz.correctSoundUrl),
+      resolveAudioUrlAsync(quiz.wrongSoundUrl),
+    ]).then(([bg, corr, wrg]) => {
+      if (bg) setEditBgMusicUrl(bg);
+      if (corr) setEditCorrectSoundUrl(corr);
+      if (wrg) setEditWrongSoundUrl(wrg);
+    });
   };
 
   const handleSaveQuizDetails = async () => {
     if (!editingQuizDetails) return;
+    const [safeBg, safeCorrect, safeWrong] = await Promise.all([
+      toFirestoreSafeAudioRef(editBgMusicUrl, "bg", bgTracks),
+      toFirestoreSafeAudioRef(editCorrectSoundUrl, "correct", correctSounds),
+      toFirestoreSafeAudioRef(editWrongSoundUrl, "wrong", wrongSounds),
+    ]);
     const updatedQuiz = {
       ...editingQuizDetails,
       title: {
@@ -1073,15 +1143,17 @@ export default function AdminDashboardPage() {
       timerSeconds: editQuizTimerSeconds,
       image: editQuizImage,
       thumbnail: editQuizImage,
-      bgMusicUrl: editBgMusicUrl,
-      correctSoundUrl: editCorrectSoundUrl,
-      wrongSoundUrl: editWrongSoundUrl,
+      bgMusicUrl: safeBg,
+      correctSoundUrl: safeCorrect,
+      wrongSoundUrl: safeWrong,
       bgMusicVolume: editBgMusicVolume
     };
 
     const updatedQuizzes = customQuizzes.map(q => q.id === editingQuizDetails.id ? updatedQuiz : q);
     setCustomQuizzes(updatedQuizzes);
-    localStorage.setItem("sr_custom_quizzes", JSON.stringify(updatedQuizzes));
+    try {
+      localStorage.setItem("sr_custom_quizzes", JSON.stringify(updatedQuizzes));
+    } catch (e) {}
 
     try {
       await setDoc(doc(db, "quizzes", editingQuizDetails.id), updatedQuiz, { merge: true });
@@ -1620,16 +1692,21 @@ export default function AdminDashboardPage() {
 
     // Strip any undefined fields recursively so Firestore addDoc never rejects the document
     const sanitizedQuestions = JSON.parse(JSON.stringify(parsedQuestions));
+    const [safeBg, safeCorrect, safeWrong] = await Promise.all([
+      toFirestoreSafeAudioRef(bgMusicUrl || "/audio/bg-music.mp3", "bg", bgTracks),
+      toFirestoreSafeAudioRef(correctSoundUrl || "/audio/correct.mp3", "correct", correctSounds),
+      toFirestoreSafeAudioRef(wrongSoundUrl || "/audio/wrong.mp3", "wrong", wrongSounds),
+    ]);
 
     const quizData = JSON.parse(
       JSON.stringify({
         title: { en: quizTitleEn, hi: quizTitleHi },
         category: category || "Bhagavad-gita",
         timerSeconds: Number(timerSeconds) || 10,
-        bgMusicUrl: bgMusicUrl || "/audio/bg-music.mp3",
+        bgMusicUrl: safeBg || "/audio/bg-music.mp3",
         bgMusicVolume: Number(bgMusicVolume) ?? 0.35,
-        correctSoundUrl: correctSoundUrl || "/audio/correct.mp3",
-        wrongSoundUrl: wrongSoundUrl || "/audio/wrong.mp3",
+        correctSoundUrl: safeCorrect || "/audio/correct.mp3",
+        wrongSoundUrl: safeWrong || "/audio/wrong.mp3",
         questionCount: sanitizedQuestions.length,
         totalMarks: sanitizedQuestions.reduce((a: number, b: any) => a + (b.points || 10), 0),
         questions: sanitizedQuestions,
@@ -1808,17 +1885,31 @@ export default function AdminDashboardPage() {
     setEditCorrectSoundUrl(quiz.correctSoundUrl || "/audio/correct.mp3");
     setEditWrongSoundUrl(quiz.wrongSoundUrl || "/audio/wrong.mp3");
     setEditBgMusicVolume(quiz.bgMusicVolume !== undefined ? Number(quiz.bgMusicVolume) : 0.35);
+    Promise.all([
+      resolveAudioUrlAsync(quiz.bgMusicUrl),
+      resolveAudioUrlAsync(quiz.correctSoundUrl),
+      resolveAudioUrlAsync(quiz.wrongSoundUrl),
+    ]).then(([bg, corr, wrg]) => {
+      if (bg) setEditBgMusicUrl(bg);
+      if (corr) setEditCorrectSoundUrl(corr);
+      if (wrg) setEditWrongSoundUrl(wrg);
+    });
   };
 
   const handleSaveQuizAudio = async () => {
     if (!editingQuizAudio) return;
+    const [safeBg, safeCorrect, safeWrong] = await Promise.all([
+      toFirestoreSafeAudioRef(editBgMusicUrl, "bg", bgTracks),
+      toFirestoreSafeAudioRef(editCorrectSoundUrl, "correct", correctSounds),
+      toFirestoreSafeAudioRef(editWrongSoundUrl, "wrong", wrongSounds),
+    ]);
     const updated = customQuizzes.map((q) => {
       if (q.id === editingQuizAudio.id) {
         return {
           ...q,
-          bgMusicUrl: editBgMusicUrl,
-          correctSoundUrl: editCorrectSoundUrl,
-          wrongSoundUrl: editWrongSoundUrl,
+          bgMusicUrl: safeBg,
+          correctSoundUrl: safeCorrect,
+          wrongSoundUrl: safeWrong,
           bgMusicVolume: editBgMusicVolume,
         };
       }
@@ -1826,13 +1917,15 @@ export default function AdminDashboardPage() {
     });
 
     setCustomQuizzes(updated);
-    localStorage.setItem("sr_custom_quizzes", JSON.stringify(updated));
+    try {
+      localStorage.setItem("sr_custom_quizzes", JSON.stringify(updated));
+    } catch (e) {}
 
     try {
       await setDoc(doc(db, "quizzes", editingQuizAudio.id), {
-        bgMusicUrl: editBgMusicUrl,
-        correctSoundUrl: editCorrectSoundUrl,
-        wrongSoundUrl: editWrongSoundUrl,
+        bgMusicUrl: safeBg,
+        correctSoundUrl: safeCorrect,
+        wrongSoundUrl: safeWrong,
         bgMusicVolume: editBgMusicVolume,
       }, { merge: true });
     } catch (e) {}
@@ -3414,23 +3507,41 @@ export default function AdminDashboardPage() {
                       <div>
                         <label className="block text-xs font-bold text-gray-700 mb-1">Upload Audio File (MP3 / WAV)</label>
                         <input
+                          ref={audioLibraryFileRef}
                           type="file"
                           accept="audio/*"
                           onChange={(e) => e.target.files?.[0] && handleUploadAudioFileToLibrary(e.target.files[0])}
                           className="w-full text-xs text-gray-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:bg-amber-100 file:text-amber-900 cursor-pointer"
                         />
+                        {selectedAudioFileInfo && (
+                          <p className="text-[11px] font-semibold mt-1 text-emerald-700">
+                            {audioUploading ? `Loading ${selectedAudioFileInfo}...` : `✓ Ready: ${selectedAudioFileInfo}`}
+                          </p>
+                        )}
                       </div>
                     </div>
+
+                    {audioStatusMsg && (
+                      <div
+                        className={`p-3 rounded-xl text-xs font-bold border ${
+                          audioStatusMsg.type === "success"
+                            ? "bg-emerald-50 border-emerald-300 text-emerald-900"
+                            : "bg-rose-50 border-rose-300 text-rose-800"
+                        }`}
+                      >
+                        {audioStatusMsg.text}
+                      </div>
+                    )}
 
                     <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
                       <button
                         type="button"
                         onClick={handleSaveAudioTrack}
-                        disabled={audioUploading || !newAudioUrl}
+                        disabled={audioUploading || audioSaving || !newAudioUrl}
                         className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs cursor-pointer shadow-md flex items-center gap-1.5 disabled:opacity-50"
                       >
-                        <Plus className="w-4 h-4" />
-                        <span>Add to Audio Library</span>
+                        {audioSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                        <span>{audioSaving ? "Saving Track..." : audioUploading ? "Reading File..." : "Add to Audio Library"}</span>
                       </button>
                     </div>
                   </div>
