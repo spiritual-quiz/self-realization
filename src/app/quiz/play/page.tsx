@@ -287,6 +287,7 @@ function QuizPlayInner() {
   // Participant Entry State
   const [participantName, setParticipantName] = useState("");
   const [participantPhone, setParticipantPhone] = useState("");
+  const [quizPhoneError, setQuizPhoneError] = useState("");
   const [attendeeDocId, setAttendeeDocId] = useState<string | null>(null);
   const [quizStarted, setQuizStarted] = useState(false);
 
@@ -639,6 +640,17 @@ function QuizPlayInner() {
   const handleStartQuiz = (e: React.FormEvent) => {
     e.preventDefault();
     if (!participantName.trim()) return;
+
+    const cleanPhone = participantPhone.replace(/\D/g, "");
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      setQuizPhoneError(
+        language === "hi"
+          ? "कृपया 10 अंकों का सही भारतीय मोबाइल नंबर दर्ज करें (+91 की आवश्यकता नहीं है)।"
+          : "Please enter a valid 10-digit Indian mobile number (without +91)."
+      );
+      return;
+    }
+    setQuizPhoneError("");
 
     // Approach B: Pick a fresh surprise theme combination on every quiz start
     setActiveTheme(QUIZ_THEMES[Math.floor(Math.random() * QUIZ_THEMES.length)]);
@@ -1245,15 +1257,38 @@ function QuizPlayInner() {
 
             <div className="space-y-1">
               <label className="text-xs font-bold text-gray-700 uppercase">
-                {language === "hi" ? "व्हाट्सएप नंबर (प्रमाणपत्र व कक्षाओं हेतु)" : "WhatsApp Number (For Certificate & Classes)"}
+                {language === "hi"
+                  ? "व्हाट्सएप नंबर (10 अंक, बिना +91 के)"
+                  : "WhatsApp Number (10-digit Mobile, no +91)"} *
               </label>
               <input
                 type="tel"
+                required
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[6-9][0-9]{9}"
                 value={participantPhone}
-                onChange={(e) => setParticipantPhone(e.target.value)}
-                placeholder="+91 98765 43210"
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden text-sm"
+                onChange={(e) => {
+                  const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 10);
+                  setParticipantPhone(digitsOnly);
+                  if (quizPhoneError) setQuizPhoneError("");
+                }}
+                placeholder={language === "hi" ? "उदा. 9876543210" : "e.g. 9876543210"}
+                className={`w-full px-4 py-3 rounded-xl border focus:ring-2 outline-hidden text-sm font-medium ${
+                  quizPhoneError
+                    ? "border-rose-500 focus:border-rose-600 focus:ring-rose-200"
+                    : "border-gray-200 focus:border-amber-500 focus:ring-amber-200"
+                }`}
               />
+              {quizPhoneError ? (
+                <p className="text-xs font-semibold text-rose-600">{quizPhoneError}</p>
+              ) : (
+                <p className="text-[11px] text-gray-500">
+                  {language === "hi"
+                    ? "केवल 10 अंकों का मोबाइल नंबर लिखें (+91 लगाने की आवश्यकता नहीं)।"
+                    : "Enter 10 digits only (e.g. 9876543210); +91 is not required."}
+                </p>
+              )}
             </div>
 
             <div className="pt-2">

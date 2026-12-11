@@ -290,6 +290,17 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
     });
   }, [studentEmail, accessState, id]);
 
+  // Disable right-click context menu strictly on this eLearning course video page
+  useEffect(() => {
+    const handleContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
+    };
+    document.addEventListener("contextmenu", handleContextMenu);
+    return () => {
+      document.removeEventListener("contextmenu", handleContextMenu);
+    };
+  }, []);
+
   // Reset temporary quiz inputs when switching sessions
   useEffect(() => {
     setQuizAnswers({});
@@ -594,7 +605,10 @@ export default function CourseLearningRoomPage({ params }: PageProps) {
     activeLessonIndex < course.lessons.length - 1 && isSessionUnlocked(activeLessonIndex + 1);
 
   return (
-    <div className="min-h-screen bg-[#F6EFE3] text-gray-900 pb-16">
+    <div
+      onContextMenu={(e) => e.preventDefault()}
+      className="min-h-screen bg-[#F6EFE3] text-gray-900 pb-16 select-none"
+    >
       {/* Top Breadcrumb & Course Header Bar */}
       <div className="bg-[#FFFDF8] border-b border-amber-200/90 shadow-2xs sticky top-0 z-40 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">

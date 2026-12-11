@@ -83,7 +83,7 @@ interface ContentDictionary {
     kicker: string;
     title: string;
     intro: string;
-    items: { time: string; title: string; desc: string }[];
+    items: { time: string; title: string; desc: string; extraTime?: string }[];
   };
   norms: {
     kicker: string;
@@ -348,24 +348,25 @@ const content: Record<Lang, ContentDictionary> = {
           desc: 'दिव्य दर्शन, धूप-दीप आरती एवं तुलसी महारानी की परिक्रमा के साथ दिन का शुभ शुभारंभ।',
         },
         {
-          time: '०५:०० AM - ०७:१५ AM',
+          time: '०५:१५ AM - ०७:३० AM',
           title: 'महामंत्र जप साधना',
           desc: 'मंदिर हॉल में शांत वातावरण में एकाग्रतापूर्वक हरे कृष्ण महामंत्र का व्यक्तिगत जप।',
         },
         {
-          time: '०७:१५ AM',
+          time: '०७:३० AM',
           title: 'दर्शन आरती एवं गुरु पूजा',
           desc: 'श्री श्री राधा वृंदावनचंद्र के मनोहारी दर्शन एवं संस्थापक आचार्य श्रील प्रभुपाद की गुरु पूजा।',
         },
         {
-          time: '०७:४५ AM',
+          time: '०८:१५ AM',
           title: 'श्रीमद्भागवतम तत्वज्ञान कक्षा',
           desc: 'वरिष्ठ संन्यासियों व विद्वानों द्वारा श्रीमद्भागवतम के श्लोकों का वैज्ञानिक व व्यावहारिक विश्लेषण।',
         },
         {
-          time: '०८:४५ AM',
-          title: 'भगवान का पवित्र महाप्रसादम',
-          desc: 'भगवान श्री कृष्ण को अर्पित १००% शुद्ध, ताजा, सात्त्विक एवं पौष्टिक प्रातःकालीन प्रसादम।',
+          time: '०९:०० AM',
+          title: 'प्रातःकालीन प्रसादम (Breakfast Prasadam)',
+          desc: 'भगवान श्री कृष्ण को अर्पित १००% शुद्ध, ताजा, सात्त्विक एवं पौष्टिक प्रातःकालीन नाश्ता प्रसादम।',
+          extraTime: 'दोपहर भोजन प्रसादम (Lunch): ०१:०० PM',
         },
         {
           time: '०९:३० AM - ०६:०० PM',
@@ -769,24 +770,25 @@ const content: Record<Lang, ContentDictionary> = {
           desc: 'Awakening with sublime deity darshan, incense arati, and circumambulation of Srimati Tulasi Devi.',
         },
         {
-          time: '05:00 AM - 07:15 AM',
+          time: '05:15 AM - 07:30 AM',
           title: 'Focused Japa Meditation',
           desc: 'Immersive chanting of the Hare Krishna Maha-Mantra in the serene temple hall with peer devotees.',
         },
         {
-          time: '07:15 AM',
+          time: '07:30 AM',
           title: 'Darshan Arati & Guru Puja',
           desc: 'Adoring Sri Sri Radha Vrindavanchandra in morning shringar, followed by worship of Founder-Acharya Srila Prabhupada.',
         },
         {
-          time: '07:45 AM',
+          time: '08:15 AM',
           title: 'Srimad Bhagavatam Discourse',
           desc: 'Profound verse-by-verse philosophical insights and practical life application by senior scholars.',
         },
         {
-          time: '08:45 AM',
-          title: 'Honoring Pure Mahaprasadam',
+          time: '09:00 AM',
+          title: 'Breakfast Prasadam',
           desc: '100% sattvic, nutritious, and wholesome morning breakfast prasadam prepared in the temple kitchen.',
+          extraTime: 'Lunch: 01:00 PM',
         },
         {
           time: '09:30 AM - 06:00 PM',
@@ -1950,6 +1952,11 @@ export default function LiveLikeAMonkClient() {
                 <span className="schedule-time">{item.time}</span>
                 <h4>{item.title}</h4>
                 <p>{item.desc}</p>
+                {item.extraTime && (
+                  <span className="schedule-time" style={{ marginTop: '10px', marginBottom: 0 }}>
+                    {item.extraTime}
+                  </span>
+                )}
               </article>
             ))}
           </div>

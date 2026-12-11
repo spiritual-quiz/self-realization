@@ -50,7 +50,7 @@ export default function HomePage() {
     () => [
       {
         id: "rv2",
-        src: "/images/deities/rv2.jpg",
+        src: "/images/deities/rv2.jpg?v=2",
         title: language === "hi" ? "श्री श्री राधा वृन्दावनचन्द्र" : "Śrī Śrī Rādhā Vṛndāvanacandra",
         subtitle: language === "hi" ? "इस्कॉन एनवीसीसी पुणे" : "ISKCON NVCC Pune",
       },
@@ -596,7 +596,7 @@ export default function HomePage() {
                   const imgUrl =
                     resolveImageUrlByTag(card.image) ||
                     card.image ||
-                    "/images/deities/rv2.jpg";
+                    "/images/deities/rv2.jpg?v=2";
                   return (
                     <div
                       key={card.id}
