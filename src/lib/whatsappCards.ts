@@ -17,6 +17,15 @@ export interface WhatsappCommunityCard {
 
 const LOCAL_KEY = "sr_whatsapp_cards";
 
+function saveWhatsappCardsLocallySafely(list: WhatsappCommunityCard[]) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(list));
+  } catch (e) {
+    // Ignore localStorage quota overflow — Firestore remains primary
+  }
+}
+
 export function getStoredWhatsappCards(): WhatsappCommunityCard[] {
   if (typeof window === "undefined") return [];
   try {
@@ -37,9 +46,7 @@ export async function fetchWhatsappCardsFromFirestore(): Promise<WhatsappCommuni
       list.push({ id: d.id, ...d.data() } as WhatsappCommunityCard);
     });
     list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-    if (typeof window !== "undefined") {
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(list));
-    }
+    saveWhatsappCardsLocallySafely(list);
     return list;
   } catch (e) {
     console.warn("fetchWhatsappCardsFromFirestore fallback:", e);
@@ -58,9 +65,7 @@ export function subscribeWhatsappCards(cb: (list: WhatsappCommunityCard[]) => vo
           list.push({ id: d.id, ...d.data() } as WhatsappCommunityCard);
         });
         list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-        if (typeof window !== "undefined") {
-          localStorage.setItem(LOCAL_KEY, JSON.stringify(list));
-        }
+        saveWhatsappCardsLocallySafely(list);
         cb(list);
       },
       (err) => console.warn("whatsappCards onSnapshot notice:", err)
@@ -89,9 +94,7 @@ export async function saveWhatsappCard(card: WhatsappCommunityCard): Promise<Wha
     ? current.map((c) => (c.id === cleanCard.id ? cleanCard : c))
     : [cleanCard, ...current];
 
-  if (typeof window !== "undefined") {
-    localStorage.setItem(LOCAL_KEY, JSON.stringify(updated));
-  }
+  saveWhatsappCardsLocallySafely(updated);
 
   try {
     await setDoc(doc(db, "whatsappCards", cleanCard.id), cleanCard, { merge: true });
@@ -105,9 +108,7 @@ export async function saveWhatsappCard(card: WhatsappCommunityCard): Promise<Wha
 
 export async function deleteWhatsappCard(cardId: string): Promise<WhatsappCommunityCard[]> {
   const updated = getStoredWhatsappCards().filter((c) => c.id !== cardId);
-  if (typeof window !== "undefined") {
-    localStorage.setItem(LOCAL_KEY, JSON.stringify(updated));
-  }
+  saveWhatsappCardsLocallySafely(updated);
   try {
     await deleteDoc(doc(db, "whatsappCards", cardId));
   } catch (e) {

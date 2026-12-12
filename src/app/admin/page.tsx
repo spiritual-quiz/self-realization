@@ -53,6 +53,7 @@ import {
   WhatsappCommunityCard,
   getStoredWhatsappCards,
   fetchWhatsappCardsFromFirestore,
+  subscribeWhatsappCards,
   saveWhatsappCard,
   deleteWhatsappCard,
 } from "@/lib/whatsappCards";
@@ -451,6 +452,8 @@ export default function AdminDashboardPage() {
   const [waButtonText, setWaButtonText] = useState("Join");
   const [waBadgeText, setWaBadgeText] = useState("Daily Darshan • WhatsApp");
   const [waSaving, setWaSaving] = useState(false);
+  const [waStatusMsg, setWaStatusMsg] = useState<string | null>(null);
+  const waFormRef = useRef<HTMLDivElement>(null);
   const [ongoingTitleEn, setOngoingTitleEn] = useState("");
   const [ongoingTitleHi, setOngoingTitleHi] = useState("");
   const [ongoingSubtitleEn, setOngoingSubtitleEn] = useState("");
@@ -646,11 +649,15 @@ export default function AdminDashboardPage() {
       const unsubLmsProgress = subscribeAllLMSProgress((map) => {
         setLmsProgressMap(map);
       });
+      const unsubWhatsappCards = subscribeWhatsappCards((list) => {
+        setWhatsappCardsList(list);
+      });
 
       return () => {
         if (unsubAttendees) unsubAttendees();
         unsubLmsEnrollments();
         unsubLmsProgress();
+        unsubWhatsappCards();
       };
     }
   }, [router]);
@@ -1627,7 +1634,18 @@ export default function AdminDashboardPage() {
   };
 
   // --- WHATSAPP / DAILY DARSHAN CARDS HANDLERS ---
+  const resetWhatsappForm = () => {
+    setEditingWhatsappId(null);
+    setWaTitle("");
+    setWaDescription("");
+    setWaImage("/images/deities/rv2.jpg");
+    setWaUrl("");
+    setWaButtonText("Join");
+    setWaBadgeText("Daily Darshan • WhatsApp");
+  };
+
   const handleSaveWhatsappCardForm = async () => {
+    setWaStatusMsg(null);
     if (!waTitle.trim()) {
       alert("Please enter a Card Title (e.g. Daily Deity Darshan).");
       return;
@@ -1637,10 +1655,12 @@ export default function AdminDashboardPage() {
       return;
     }
     setWaSaving(true);
+    const wasEditing = Boolean(editingWhatsappId);
+    const savedTitle = waTitle.trim();
     try {
       const updated = await saveWhatsappCard({
         id: editingWhatsappId || `wa-${Date.now()}`,
-        title: waTitle.trim(),
+        title: savedTitle,
         description: waDescription.trim() || "Join our official WhatsApp group to receive daily temple Deity Darshan & sacred announcements.",
         image: waImage.trim() || "/images/deities/rv2.jpg",
         whatsappUrl: waUrl.trim(),
@@ -1649,19 +1669,19 @@ export default function AdminDashboardPage() {
         active: true,
       });
       setWhatsappCardsList(updated);
-      setEditingWhatsappId(null);
-      setWaTitle("");
-      setWaDescription("");
-      setWaImage("/images/deities/rv2.jpg");
-      setWaUrl("");
-      setWaButtonText("Join");
-      setWaBadgeText("Daily Darshan • WhatsApp");
+      resetWhatsappForm();
+      setWaStatusMsg(
+        wasEditing
+          ? `Updated WhatsApp group "${savedTitle}".`
+          : `Published new WhatsApp group "${savedTitle}".`
+      );
     } finally {
       setWaSaving(false);
     }
   };
 
   const handleOpenEditWhatsappCard = (card: WhatsappCommunityCard) => {
+    setWaStatusMsg(null);
     setEditingWhatsappId(card.id);
     setWaTitle(card.title || "");
     setWaDescription(card.description || "");
@@ -1669,15 +1689,20 @@ export default function AdminDashboardPage() {
     setWaUrl(card.whatsappUrl || "");
     setWaButtonText(card.buttonText || "Join");
     setWaBadgeText(card.badgeText || "Daily Darshan • WhatsApp");
+    setTimeout(() => {
+      waFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
   };
 
   const handleDeleteWhatsappCard = async (cardId: string) => {
-    if (!confirm("Delete this WhatsApp / Daily Darshan card?")) return;
+    if (!confirm("Are you sure you want to delete this WhatsApp Group / Daily Darshan card?")) return;
+    setWaStatusMsg(null);
     const updated = await deleteWhatsappCard(cardId);
     setWhatsappCardsList(updated);
     if (editingWhatsappId === cardId) {
-      setEditingWhatsappId(null);
+      resetWhatsappForm();
     }
+    setWaStatusMsg("Deleted WhatsApp group card.");
   };
 
   const handleDeleteOngoingCourse = async (courseId: string) => {
@@ -4064,14 +4089,117 @@ export default function AdminDashboardPage() {
               ========================================================================= */}
           {activeTab === "whatsapp-cards" && (
             <div className="space-y-6">
-              {/* Add / Edit WhatsApp Card */}
-              <div className="bg-white rounded-3xl p-6 sm:p-8 border-2 border-emerald-200 shadow-sm space-y-5">
-                <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+              {/* Saved WhatsApp Groups / Cards First (Immediate Edit & Delete visibility) */}
+              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-amber-200 shadow-sm space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-gray-100">
                   <div>
                     <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                       <MessageCircle className="w-5 h-5 text-emerald-600" />
-                      <span>{editingWhatsappId ? "Edit WhatsApp / Daily Darshan Card" : "Add WhatsApp / Daily Darshan Card"}</span>
+                      <span>Published WhatsApp Groups &amp; Daily Darshan Cards ({whatsappCardsList.length})</span>
                     </h2>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Add, edit, or delete WhatsApp group links shown on the Homepage and post-quiz banner.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetWhatsappForm();
+                      setWaStatusMsg(null);
+                      waFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Add New WhatsApp Group</span>
+                  </button>
+                </div>
+
+                {waStatusMsg && (
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold">
+                    ✓ {waStatusMsg}
+                  </div>
+                )}
+
+                {whatsappCardsList.length === 0 ? (
+                  <p className="text-xs text-gray-500 italic p-4 bg-emerald-50/40 rounded-xl">
+                    No WhatsApp groups added yet. Use the form below to publish your first WhatsApp group or Daily Darshan card.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    {whatsappCardsList.map((card) => (
+                      <div
+                        key={card.id}
+                        className={`rounded-2xl border-2 bg-white overflow-hidden shadow-sm flex flex-col justify-between transition-all ${
+                          editingWhatsappId === card.id ? "border-amber-500 ring-2 ring-amber-300" : "border-emerald-400"
+                        }`}
+                      >
+                        <div>
+                          <div className="relative w-full aspect-video bg-slate-900">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={resolveImageUrlByTag(card.image) || card.image || "/images/deities/rv2.jpg"}
+                              alt={card.title}
+                              className="w-full h-full object-cover object-top"
+                            />
+                            <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
+                              {card.badgeText || "Daily Darshan • WhatsApp"}
+                            </span>
+                          </div>
+                          <div className="p-4 space-y-1.5">
+                            <h4 className="font-black text-sm text-gray-900">{card.title}</h4>
+                            <p className="text-xs text-gray-600 line-clamp-2">{card.description}</p>
+                            <p className="text-[11px] text-emerald-700 font-mono truncate">{card.whatsappUrl}</p>
+                          </div>
+                        </div>
+                        <div className="px-4 py-3 border-t border-gray-100 flex items-center justify-between gap-2 bg-stone-50">
+                          <a
+                            href={card.whatsappUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs font-bold text-emerald-700 hover:underline flex items-center gap-1"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>Test Link</span>
+                          </a>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditWhatsappCard(card)}
+                              className="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 hover:bg-amber-200 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                            >
+                              <Edit className="w-3 h-3" />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteWhatsappCard(card.id)}
+                              className="px-3 py-1.5 rounded-lg bg-rose-100 text-rose-700 hover:bg-rose-200 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Add / Edit WhatsApp Group Form */}
+              <div
+                ref={waFormRef}
+                className={`bg-white rounded-3xl p-6 sm:p-8 border-2 shadow-sm space-y-5 ${
+                  editingWhatsappId ? "border-amber-400 ring-2 ring-amber-200/70" : "border-emerald-200"
+                }`}
+              >
+                <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                      <MessageCircle className="w-5 h-5 text-emerald-600" />
+                      <span>{editingWhatsappId ? "Edit WhatsApp Group / Daily Darshan Card" : "Add WhatsApp Group / Daily Darshan Card"}</span>
+                    </h3>
                     <p className="text-xs text-gray-500 mt-0.5">
                       These cards appear at the top of the Homepage right below the Deity Darshan showcase with a Join button that opens your WhatsApp group or channel.
                     </p>
@@ -4195,15 +4323,7 @@ export default function AdminDashboardPage() {
                   {editingWhatsappId && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setEditingWhatsappId(null);
-                        setWaTitle("");
-                        setWaDescription("");
-                        setWaImage("/images/deities/rv2.jpg");
-                        setWaUrl("");
-                        setWaButtonText("Join");
-                        setWaBadgeText("Daily Darshan • WhatsApp");
-                      }}
+                      onClick={resetWhatsappForm}
                       className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold cursor-pointer"
                     >
                       Cancel Edit
@@ -4219,73 +4339,6 @@ export default function AdminDashboardPage() {
                     <span>{editingWhatsappId ? "Save Changes" : "Publish WhatsApp Card"}</span>
                   </button>
                 </div>
-              </div>
-
-              {/* Saved WhatsApp Cards Grid */}
-              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-amber-200 shadow-sm space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-                  <h3 className="text-base font-bold text-gray-900">
-                    Published Daily Darshan &amp; WhatsApp Cards ({whatsappCardsList.length})
-                  </h3>
-                </div>
-
-                {whatsappCardsList.length === 0 ? (
-                  <p className="text-xs text-gray-500 italic p-4 bg-emerald-50/40 rounded-xl">
-                    No WhatsApp cards added yet. Create your Daily Darshan card above and it will immediately appear at the top of the Homepage.
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                    {whatsappCardsList.map((card) => (
-                      <div key={card.id} className="rounded-2xl border-2 border-emerald-400 bg-white overflow-hidden shadow-sm flex flex-col justify-between">
-                        <div>
-                          <div className="relative w-full aspect-video bg-slate-900">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={resolveImageUrlByTag(card.image) || card.image || "/images/deities/rv2.jpg"}
-                              alt={card.title}
-                              className="w-full h-full object-cover object-top"
-                            />
-                            <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
-                              {card.badgeText || "Daily Darshan • WhatsApp"}
-                            </span>
-                          </div>
-                          <div className="p-4 space-y-1.5">
-                            <h4 className="font-black text-sm text-gray-900">{card.title}</h4>
-                            <p className="text-xs text-gray-600 line-clamp-2">{card.description}</p>
-                            <p className="text-[11px] text-emerald-700 font-mono truncate">{card.whatsappUrl}</p>
-                          </div>
-                        </div>
-                        <div className="px-4 py-3 border-t border-gray-100 flex items-center justify-between gap-2 bg-stone-50">
-                          <a
-                            href={card.whatsappUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-xs font-bold text-emerald-700 hover:underline flex items-center gap-1"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                            <span>Test Link</span>
-                          </a>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditWhatsappCard(card)}
-                              className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 hover:bg-amber-200 text-xs font-bold cursor-pointer"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteWhatsappCard(card.id)}
-                              className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold cursor-pointer"
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
               </div>
             </div>
           )}
@@ -6186,13 +6239,25 @@ export default function AdminDashboardPage() {
 
             <div>
               <label className="block text-xs font-bold text-emerald-800 mb-1">Course WhatsApp Group Link 💬</label>
-              <input
-                type="text"
-                value={ongoingWhatsappUrl}
-                onChange={(e) => setOngoingWhatsappUrl(e.target.value)}
-                placeholder="https://chat.whatsapp.com/..."
-                className="w-full px-3 py-2 rounded-xl border border-emerald-300 text-xs bg-emerald-50/30"
-              />
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={ongoingWhatsappUrl}
+                  onChange={(e) => setOngoingWhatsappUrl(e.target.value)}
+                  placeholder="https://chat.whatsapp.com/..."
+                  className="w-full px-3 py-2 rounded-xl border border-emerald-300 text-xs bg-emerald-50/30"
+                />
+                {ongoingWhatsappUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setOngoingWhatsappUrl("")}
+                    className="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold shrink-0 cursor-pointer"
+                    title="Remove WhatsApp link"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
               <span className="text-[10px] text-gray-500 mt-0.5 block">Seekers can directly join this WhatsApp group upon registration</span>
             </div>
 
@@ -6661,13 +6726,25 @@ export default function AdminDashboardPage() {
 
               <div>
                 <label className="block text-xs font-bold text-emerald-800 mb-1">LMS WhatsApp Community Link 💬</label>
-                <input
-                  type="text"
-                  value={lmsWhatsappUrl}
-                  onChange={(e) => setLmsWhatsappUrl(e.target.value)}
-                  placeholder="https://chat.whatsapp.com/..."
-                  className="w-full px-3 py-2 rounded-xl border border-emerald-300 text-xs bg-emerald-50/30"
-                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={lmsWhatsappUrl}
+                    onChange={(e) => setLmsWhatsappUrl(e.target.value)}
+                    placeholder="https://chat.whatsapp.com/..."
+                    className="w-full px-3 py-2 rounded-xl border border-emerald-300 text-xs bg-emerald-50/30"
+                  />
+                  {lmsWhatsappUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setLmsWhatsappUrl("")}
+                      className="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold shrink-0 cursor-pointer"
+                      title="Remove WhatsApp link"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
