@@ -1149,22 +1149,19 @@ function QuizPlayInner() {
         localStorage.setItem("sr_class_registrations", JSON.stringify([{ id: savedId, ...regRecord }, ...cached]));
       } catch (lsErr) {}
 
-      // 3. Guaranteed server notification to madhavcarandas@gmail.com via /api/notify (EmailJS + FormSubmit)
+      // 3. Guaranteed server notification to madhavcarandas@gmail.com via /api/notify (Gmail SMTP primary)
       try {
-        await Promise.race([
-          fetch("/api/notify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              type: "free_class_registration",
-              details: {
-                ...regRecord,
-                id: savedId
-              }
-            })
-          }),
-          new Promise((resolve) => setTimeout(resolve, 2500))
-        ]);
+        await fetch("/api/notify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "free_class_registration",
+            details: {
+              ...regRecord,
+              id: savedId
+            }
+          })
+        });
       } catch (notifyErr) {
         console.warn("Notify dispatch notice:", notifyErr);
       }
@@ -1804,7 +1801,7 @@ function QuizPlayInner() {
             className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-amber-800 hover:text-amber-900"
           >
             <RotateCcw className="w-4 h-4" />
-            <span>Play Another Quiz</span>
+            <span>{language === "hi" ? "अन्य क्विज़ खेलें" : "Play Another Quiz"}</span>
           </Link>
           <div className="flex flex-wrap items-center gap-3">
             {/* Button 1: Download Certificate */}
@@ -1815,7 +1812,11 @@ function QuizPlayInner() {
               className="px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 text-white shadow-md flex items-center gap-2 cursor-pointer"
             >
               <Download className="w-4 h-4 text-amber-200" />
-              <span>{generatingPdf ? "Generating..." : "Download Certificate"}</span>
+              <span>
+                {language === "hi"
+                  ? generatingPdf ? "बनाया जा रहा है..." : "प्रमाणपत्र डाउनलोड करें"
+                  : generatingPdf ? "Generating..." : "Download Certificate"}
+              </span>
             </button>
 
             {/* Button 2: Download Full Report */}
@@ -1825,7 +1826,7 @@ function QuizPlayInner() {
               className="px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-white border border-amber-300 hover:bg-amber-50 text-amber-900 shadow-xs flex items-center gap-2 cursor-pointer"
             >
               <Printer className="w-4 h-4 text-amber-700" />
-              <span>Download Full Report</span>
+              <span>{language === "hi" ? "पूरी रिपोर्ट डाउनलोड करें" : "Download Full Report"}</span>
             </button>
           </div>
         </div>
@@ -1840,10 +1841,14 @@ function QuizPlayInner() {
 
           <div>
             <h2 className="text-2xl font-black text-gray-900">
-              Congratulations, {formattedParticipantName}!
+              {language === "hi"
+                ? `बधाई हो, ${formattedParticipantName}!`
+                : `Congratulations, ${formattedParticipantName}!`}
             </h2>
             <p className="text-xs text-gray-600 mt-0.5">
-              You have completed {quizTitle} with devotion and sincerity.
+              {language === "hi"
+                ? `आपने ${quizTitle} श्रद्धा और निष्ठा के साथ पूर्ण किया।`
+                : `You have completed ${quizTitle} with devotion and sincerity.`}
             </p>
           </div>
 
@@ -1851,12 +1856,16 @@ function QuizPlayInner() {
           <div className="p-4 bg-gradient-to-br from-amber-50 to-orange-50 rounded-2xl border border-amber-200 flex items-center justify-around max-w-lg mx-auto">
             <div>
               <p className="text-2xl font-black text-amber-700">{score}</p>
-              <p className="text-[10px] text-gray-500 font-semibold uppercase mt-0.5">Score</p>
+              <p className="text-[10px] text-gray-500 font-semibold uppercase mt-0.5">
+                {language === "hi" ? "अंक" : "Score"}
+              </p>
             </div>
             <div className="h-7 w-px bg-amber-200" />
             <div>
               <p className="text-2xl font-black text-emerald-600">{percentage.toFixed(0)}%</p>
-              <p className="text-[10px] text-gray-500 font-semibold uppercase mt-0.5">Accuracy</p>
+              <p className="text-[10px] text-gray-500 font-semibold uppercase mt-0.5">
+                {language === "hi" ? "सटीकता" : "Accuracy"}
+              </p>
             </div>
             <div className="h-7 w-px bg-amber-200" />
             <div>
@@ -1864,7 +1873,9 @@ function QuizPlayInner() {
                 <Flame className="w-4 h-4 fill-orange-500" />
                 <span>{maxStreak}</span>
               </p>
-              <p className="text-[10px] text-gray-500 font-semibold uppercase mt-0.5">Best Streak</p>
+              <p className="text-[10px] text-gray-500 font-semibold uppercase mt-0.5">
+                {language === "hi" ? "सर्वश्रेष्ठ स्ट्रीक" : "Best Streak"}
+              </p>
             </div>
           </div>
         </div>
@@ -1936,7 +1947,11 @@ function QuizPlayInner() {
             className="py-3 px-6 rounded-xl font-bold text-xs sm:text-sm bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 hover:from-amber-700 text-white shadow-lg flex items-center justify-center gap-2 cursor-pointer"
           >
             <Download className="w-4 h-4 text-amber-200" />
-            <span>{generatingPdf ? "Generating..." : "Download Certificate"}</span>
+            <span>
+              {language === "hi"
+                ? generatingPdf ? "बनाया जा रहा है..." : "प्रमाणपत्र डाउनलोड करें"
+                : generatingPdf ? "Generating..." : "Download Certificate"}
+            </span>
           </button>
 
           <button
@@ -1945,7 +1960,7 @@ function QuizPlayInner() {
             className="py-3 px-6 rounded-xl font-bold text-xs sm:text-sm bg-white border border-amber-300 hover:bg-amber-50 text-amber-900 shadow-xs flex items-center justify-center gap-2 cursor-pointer"
           >
             <Printer className="w-4 h-4 text-amber-700" />
-            <span>Download Full Report</span>
+            <span>{language === "hi" ? "पूरी रिपोर्ट डाउनलोड करें" : "Download Full Report"}</span>
           </button>
         </div>
 
@@ -2106,7 +2121,13 @@ function QuizPlayInner() {
                     <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-black uppercase tracking-wider shadow-xs">
                       <span className="w-2 h-2 rounded-full bg-amber-300 animate-pulse" />
                       <MessageCircle className="w-3 h-3" />
-                      <span>{activeWaCard.badgeText || "Daily Darshan • WhatsApp Channel"}</span>
+                      <span>
+                        {language === "hi"
+                          ? (!activeWaCard.badgeText || /^daily\s+darshan/i.test(activeWaCard.badgeText.trim())
+                              ? "दैनिक दर्शन • व्हाट्सऐप"
+                              : activeWaCard.badgeText)
+                          : (activeWaCard.badgeText || "Daily Darshan • WhatsApp Channel")}
+                      </span>
                     </span>
                     <h4 className="text-base sm:text-lg font-black text-emerald-950 leading-snug">
                       {activeWaCard.title}
@@ -2123,7 +2144,13 @@ function QuizPlayInner() {
                   className="w-full md:w-auto px-6 py-3 rounded-xl font-black text-xs sm:text-sm bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 hover:to-teal-500 text-white shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 shrink-0 transition-transform hover:-translate-y-0.5"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  <span>{activeWaCard.buttonText || "Join Daily Darshan"}</span>
+                  <span>
+                    {language === "hi"
+                      ? (!activeWaCard.buttonText || /^join(\s+daily\s+darshan)?$/i.test(activeWaCard.buttonText.trim())
+                          ? "जुड़ें"
+                          : activeWaCard.buttonText)
+                      : (activeWaCard.buttonText || "Join Daily Darshan")}
+                  </span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               </div>
@@ -2134,18 +2161,32 @@ function QuizPlayInner() {
             <div className="space-y-3 max-w-2xl">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[11px] font-black uppercase tracking-wider">
                 <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span>Continue Your Spiritual Learning Journey</span>
+                <span>
+                  {language === "hi"
+                    ? "अपनी आध्यात्मिक शिक्षण यात्रा जारी रखें"
+                    : "Continue Your Spiritual Learning Journey"}
+                </span>
               </span>
               <h3 className="text-2xl sm:text-3xl font-black text-white leading-tight">
-                Join Our Free Classes, Live Courses &amp; E-Learning LMS Program
+                {language === "hi"
+                  ? "हमारी निःशुल्क कक्षाओं, लाइव पाठ्यक्रमों और ई-लर्निंग LMS कार्यक्रम से जुड़ें"
+                  : "Join Our Free Classes, Live Courses & E-Learning LMS Program"}
               </h3>
               <p className="text-xs sm:text-sm text-emerald-100 leading-relaxed font-medium">
-                Missed the registration popup? Enroll in our weekly Bhagavad-gītā wisdom sessions (Online &amp; Temple Hall), interactive Courses, or structured E-Learning LMS courses with video modules, quizzes &amp; official certificates.
+                {language === "hi"
+                  ? "पंजीकरण पॉपअप छूट गया? हमारी साप्ताहिक भगवद्गीता ज्ञान कक्षाओं (ऑनलाइन और मंदिर हॉल), इंटरैक्टिव पाठ्यक्रमों, या वीडियो मॉड्यूल, क्विज़ और आधिकारिक प्रमाणपत्रों वाले ई-लर्निंग LMS पाठ्यक्रमों से जुड़ें।"
+                  : "Missed the registration popup? Enroll in our weekly Bhagavad-gītā wisdom sessions (Online & Temple Hall), interactive Courses, or structured E-Learning LMS courses with video modules, quizzes & official certificates."}
               </p>
               <div className="flex flex-wrap gap-2 pt-1 text-[11px] font-bold text-amber-200">
-                <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15">✓ Weekly Free Live Classes</span>
-                <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15">✓ Self-Paced Video LMS Courses</span>
-                <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15">✓ Verifiable Certificates</span>
+                <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15">
+                  {language === "hi" ? "✓ साप्ताहिक निःशुल्क लाइव कक्षाएँ" : "✓ Weekly Free Live Classes"}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15">
+                  {language === "hi" ? "✓ स्व-गति वीडियो LMS पाठ्यक्रम" : "✓ Self-Paced Video LMS Courses"}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15">
+                  {language === "hi" ? "✓ सत्यापित प्रमाणपत्र" : "✓ Verifiable Certificates"}
+                </span>
               </div>
             </div>
 
@@ -2160,7 +2201,11 @@ function QuizPlayInner() {
                   className="px-5 py-3 rounded-xl font-black text-xs sm:text-sm bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 hover:from-amber-300 hover:to-orange-400 text-stone-950 shadow-lg shadow-amber-500/30 flex items-center justify-center gap-2 cursor-pointer transition-transform hover:-translate-y-0.5"
                 >
                   <Sparkles className="w-4 h-4" />
-                  <span>Register Free for Classes Now</span>
+                  <span>
+                    {language === "hi"
+                      ? "अभी निःशुल्क कक्षाओं के लिए पंजीकरण करें"
+                      : "Register Free for Classes Now"}
+                  </span>
                 </button>
               )}
               <Link
@@ -2168,14 +2213,22 @@ function QuizPlayInner() {
                 className="px-5 py-2.5 rounded-xl font-black text-xs sm:text-sm bg-emerald-500 hover:bg-emerald-400 text-stone-950 shadow-md flex items-center justify-center gap-2 transition-colors"
               >
                 <BookOpen className="w-4 h-4" />
-                <span>Explore Live &amp; Ongoing Courses →</span>
+                <span>
+                  {language === "hi"
+                    ? "लाइव और चल रहे पाठ्यक्रम देखें →"
+                    : "Explore Live & Ongoing Courses →"}
+                </span>
               </Link>
               <Link
                 href="/courses"
                 className="px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-white/15 hover:bg-white/25 text-white border border-white/30 flex items-center justify-center gap-2 transition-colors"
               >
                 <GraduationCap className="w-4 h-4 text-amber-300" />
-                <span>Join Self-Paced E-Learning LMS →</span>
+                <span>
+                  {language === "hi"
+                    ? "स्व-गति ई-लर्निंग LMS से जुड़ें →"
+                    : "Join Self-Paced E-Learning LMS →"}
+                </span>
               </Link>
             </div>
           </div>

@@ -1280,10 +1280,20 @@ function RegistrationFormCard({
                   className="form-input"
                   name="mobile"
                   type="tel"
-                  pattern="[0-9]{10}"
+                  pattern="[6-9][0-9]{9}"
+                  minLength={10}
+                  maxLength={10}
                   inputMode="numeric"
+                  title={
+                    lang === 'hi'
+                      ? 'कृपया +91 के बिना 6, 7, 8 या 9 से शुरू होने वाला 10 अंकों का भारतीय मोबाइल नंबर दर्ज करें'
+                      : 'Enter a valid 10-digit Indian mobile number starting with 6-9 (without +91)'
+                  }
+                  onInput={(e) => {
+                    e.currentTarget.value = e.currentTarget.value.replace(/\D/g, '').slice(0, 10);
+                  }}
                   required
-                  placeholder={lang === 'hi' ? '९८७६५४३२१० (१० अंक)' : 'e.g. 9876543210 (10 digits)'}
+                  placeholder={lang === 'hi' ? '9876543210 (+91 के बिना 10 अंक)' : 'e.g. 9876543210 (10 digits, no +91)'}
                 />
               </div>
             </label>
@@ -1588,6 +1598,17 @@ export default function LiveLikeAMonkClient() {
 
     const form = new FormData(e.currentTarget);
 
+    const rawMobile = String(form.get('mobile') || '').replace(/\D/g, '');
+    if (!/^[6-9]\d{9}$/.test(rawMobile)) {
+      setErrorMessage(
+        lang === 'hi'
+          ? 'अमान्य मोबाइल नंबर: कृपया +91 के बिना 6, 7, 8 या 9 से शुरू होने वाला 10 अंकों का सही भारतीय व्हाट्सऐप नंबर दर्ज करें।'
+          : 'Invalid Mobile Number: Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9 (without +91).'
+      );
+      setLoading(false);
+      return;
+    }
+
     const rawAge = String(form.get('age') || '').trim();
     const ageNum = parseInt(rawAge, 10);
     if (isNaN(ageNum) || ageNum < 18 || ageNum > 30) {
@@ -1602,7 +1623,7 @@ export default function LiveLikeAMonkClient() {
 
     const templateParams = {
       name: String(form.get('name') || ''),
-      mobile: String(form.get('mobile') || ''),
+      mobile: rawMobile,
       email: String(form.get('email') || '').trim(),
       age: String(ageNum),
       track: String(form.get('track') || selectedTrack || 'Track A - कामकाजी पेशेवर (Working Professionals)'),
