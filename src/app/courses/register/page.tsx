@@ -19,6 +19,7 @@ import {
 } from "@/lib/lmsEnrollments";
 import { resolveImageUrlByTag } from "@/lib/imageLibrary";
 import LotusAccent from "@/components/devotional/LotusAccent";
+import UpiPaymentBox from "@/components/common/UpiPaymentBox";
 import confetti from "canvas-confetti";
 import {
   ArrowLeft,
@@ -61,6 +62,7 @@ function LMSRegisterContent() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [paymentUtr, setPaymentUtr] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedRecord, setSubmittedRecord] = useState<LMSEnrollmentRecord | null>(null);
@@ -131,6 +133,26 @@ function LMSRegisterContent() {
         language === "hi"
           ? "कृपया सभी आवश्यक पंजीकरण विवरण भरें।"
           : "Please fill all the registration details."
+      );
+      return;
+    }
+
+    const cleanWa = formData.whatsapp.replace(/\D/g, "");
+    if (!/^[6-9]\d{9}$/.test(cleanWa)) {
+      setErrorMsg(
+        language === "hi"
+          ? "कृपया +91 के बिना 6, 7, 8 या 9 से शुरू होने वाला 10 अंकों का सही भारतीय व्हाट्सऐप नंबर दर्ज करें।"
+          : "Please enter a valid 10-digit Indian WhatsApp number starting with 6, 7, 8, or 9 (without +91)."
+      );
+      return;
+    }
+
+    const cleanUtr = paymentUtr.trim();
+    if (selectedCourse.isPaid && cleanUtr.length < 8) {
+      setErrorMsg(
+        language === "hi"
+          ? "कृपया भुगतान करने के बाद कम से कम 8–12 अंकों का वैध UTR / ट्रांज़ैक्शन नंबर दर्ज करें।"
+          : "Please enter your valid 12-digit UPI UTR / Transaction ID after paying the course fee."
       );
       return;
     }
@@ -224,7 +246,7 @@ function LMSRegisterContent() {
         uid: firebaseUid,
         name: formData.name.trim(),
         email: normalizedEmail,
-        whatsapp: formData.whatsapp.trim(),
+        whatsapp: cleanWa,
         gender: formData.gender,
         age: formData.age.trim(),
         occupation: formData.occupation,
@@ -234,6 +256,8 @@ function LMSRegisterContent() {
         courseTitle: courseTitleStr,
         courseLanguage: selectedCourse.courseLanguage || "English",
         whatsappGroupUrl: selectedCourse.whatsappGroupUrl || "",
+        paymentAmount: selectedCourse.isPaid ? (selectedCourse.price || "Paid") : "Free",
+        paymentUtr: selectedCourse.isPaid ? cleanUtr : "",
         status: "pending",
         createdAt: new Date().toISOString(),
       };
@@ -644,6 +668,18 @@ function LMSRegisterContent() {
               </div>
             </div>
           </div>
+
+          {selectedCourse?.isPaid && (
+            <UpiPaymentBox
+              language={language}
+              courseTitle={getLocalized(selectedCourse.title)}
+              priceLabel={selectedCourse.price}
+              customQrUrl={selectedCourse.customQrUrl}
+              customUpiId={selectedCourse.customUpiId}
+              utrValue={paymentUtr}
+              onUtrChange={setPaymentUtr}
+            />
+          )}
 
           <div className="pt-2">
             <button

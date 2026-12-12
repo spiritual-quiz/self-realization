@@ -28,6 +28,8 @@ export interface LMSEnrollmentRecord {
   courseTitle: string;
   courseLanguage?: string;
   whatsappGroupUrl?: string;
+  paymentAmount?: string;
+  paymentUtr?: string;
   status: "pending" | "approved" | "rejected";
   createdAt: string;
   approvedAt?: string;

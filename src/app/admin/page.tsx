@@ -47,8 +47,15 @@ import {
   ShieldCheck,
   CheckSquare,
   Square,
-  MessageCircle
+  MessageCircle,
+  QrCode
 } from "lucide-react";
+import {
+  UpiPaymentSettings,
+  fetchPaymentSettings,
+  savePaymentSettings,
+  loadLocalPaymentSettings,
+} from "@/lib/paymentSettings";
 import {
   WhatsappCommunityCard,
   getStoredWhatsappCards,
@@ -475,8 +482,17 @@ export default function AdminDashboardPage() {
   const [ongoingVenueHi, setOngoingVenueHi] = useState("");
   const [ongoingRoomNumber, setOngoingRoomNumber] = useState("Hall 204");
   const [ongoingRoomNumberHi, setOngoingRoomNumberHi] = useState("");
+  const [ongoingCustomQrUrl, setOngoingCustomQrUrl] = useState("");
+  const [ongoingCustomUpiId, setOngoingCustomUpiId] = useState("");
   const [ongoingWhatsappUrl, setOngoingWhatsappUrl] = useState("https://chat.whatsapp.com/SelfRealizationGita");
   const [ongoingImage, setOngoingImage] = useState("https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png");
+
+  // PhonePe Business / Global UPI QR Payment Settings State
+  const [upiId, setUpiId] = useState("");
+  const [upiPayeeName, setUpiPayeeName] = useState("SelfRealization Outreach");
+  const [upiQrUrl, setUpiQrUrl] = useState("");
+  const [upiSaving, setUpiSaving] = useState(false);
+  const [upiStatusMsg, setUpiStatusMsg] = useState<string | null>(null);
 
   // CSV Quiz Upload & Audio Settings State (Requirement 2)
   const [csvRawText, setCsvRawText] = useState("");
@@ -840,6 +856,18 @@ export default function AdminDashboardPage() {
       setBgTracks(audioLib.bgTracks);
       setCorrectSounds(audioLib.correctSounds);
       setWrongSounds(audioLib.wrongSounds);
+
+      try {
+        const payCfg = await fetchPaymentSettings();
+        setUpiId(payCfg.upiId || "");
+        setUpiPayeeName(payCfg.payeeName || "SelfRealization Outreach");
+        setUpiQrUrl(payCfg.qrImageUrl || "");
+      } catch (e) {
+        const localPay = loadLocalPaymentSettings();
+        setUpiId(localPay.upiId);
+        setUpiPayeeName(localPay.payeeName);
+        setUpiQrUrl(localPay.qrImageUrl);
+      }
     } catch (error) {
       console.warn("Could not fetch Firestore collections:", error);
       const deletedQuizIds: string[] = JSON.parse(localStorage.getItem("sr_deleted_quizzes") || "[]");
@@ -1575,6 +1603,8 @@ export default function AdminDashboardPage() {
     setOngoingVenueHi("");
     setOngoingRoomNumber("Hall 204");
     setOngoingRoomNumberHi("");
+    setOngoingCustomQrUrl("");
+    setOngoingCustomUpiId("");
     setOngoingWhatsappUrl("https://chat.whatsapp.com/SelfRealizationGita");
     setOngoingImage("https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png");
     setShowOngoingModal(true);
@@ -1603,6 +1633,8 @@ export default function AdminDashboardPage() {
     setOngoingVenueHi(c.venueHi || "");
     setOngoingRoomNumber(c.roomNumber || "Hall 204");
     setOngoingRoomNumberHi(c.roomNumberHi || "");
+    setOngoingCustomQrUrl(c.customQrUrl || "");
+    setOngoingCustomUpiId(c.customUpiId || "");
     setOngoingWhatsappUrl(c.whatsappGroupUrl || "https://chat.whatsapp.com/SelfRealizationGita");
     setOngoingImage(c.image || "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png");
     setShowOngoingModal(true);
@@ -1630,6 +1662,8 @@ export default function AdminDashboardPage() {
       venueHi: ongoingVenueHi.trim(),
       roomNumber: ongoingRoomNumber,
       roomNumberHi: ongoingRoomNumberHi.trim(),
+      customQrUrl: ongoingIsPaid ? ongoingCustomQrUrl.trim() : "",
+      customUpiId: ongoingIsPaid ? ongoingCustomUpiId.trim() : "",
       whatsappGroupUrl: ongoingWhatsappUrl,
       image: ongoingImage,
       registrationOpen: true
@@ -2892,6 +2926,11 @@ export default function AdminDashboardPage() {
                               <p className="text-gray-500">
                                 <strong>⏰ Applied:</strong> {rec.createdAt ? new Date(rec.createdAt).toLocaleString("en-IN") : "N/A"}
                               </p>
+                              {(rec.paymentUtr || rec.paymentAmount) && (
+                                <p className="sm:col-span-2 lg:col-span-3 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-950 font-bold">
+                                  💳 Paid {rec.paymentAmount || "Fee"} • UTR / Ref: <span className="font-mono">{rec.paymentUtr || "Pending"}</span>
+                                </p>
+                              )}
                             </div>
 
                             {rec.status === "approved" && (() => {
@@ -2953,6 +2992,148 @@ export default function AdminDashboardPage() {
                     <Plus className="w-4 h-4" />
                     <span>+ Add Ongoing Course</span>
                   </button>
+                </div>
+
+                {/* Global PhonePe Business / UPI QR Payment Configuration Card */}
+                <div className="p-4 sm:p-5 rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50/70 via-white to-amber-50/50 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-black text-emerald-950 flex items-center gap-2">
+                        <QrCode className="w-4 h-4 text-emerald-600" />
+                        <span>PhonePe Business / UPI QR Payment Setup (Paid Classes &amp; Paid LMS)</span>
+                      </h3>
+                      <p className="text-[11px] text-slate-600">
+                        Upload your PhonePe Business QR code and enter your Business UPI ID so paid bookings (e.g. ₹500) let students scan QR or tap PhonePe/GPay directly on mobile.
+                      </p>
+                    </div>
+                    {upiStatusMsg && (
+                      <span className="text-xs font-bold text-emerald-700 bg-emerald-100 px-3 py-1 rounded-full shrink-0">
+                        {upiStatusMsg}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                    <div className="space-y-3 md:col-span-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-bold text-gray-700 mb-1">
+                            PhonePe Business UPI ID (for Direct PhonePe/GPay Button)
+                          </label>
+                          <input
+                            type="text"
+                            value={upiId}
+                            onChange={(e) => setUpiId(e.target.value)}
+                            placeholder="e.g. Q123456789@ybl"
+                            className="w-full px-3 py-2 rounded-xl border border-emerald-300 text-xs font-mono bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-gray-700 mb-1">
+                            Payee / Business Name
+                          </label>
+                          <input
+                            type="text"
+                            value={upiPayeeName}
+                            onChange={(e) => setUpiPayeeName(e.target.value)}
+                            placeholder="e.g. SelfRealization Outreach"
+                            className="w-full px-3 py-2 rounded-xl border border-emerald-300 text-xs bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-xs">
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>Upload PhonePe Business QR Image</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              const reader = new FileReader();
+                              reader.onload = () => {
+                                const img = new window.Image();
+                                img.onload = () => {
+                                  const maxDim = 520;
+                                  let w = img.width;
+                                  let h = img.height;
+                                  if (w > maxDim || h > maxDim) {
+                                    const ratio = Math.min(maxDim / w, maxDim / h);
+                                    w = Math.round(w * ratio);
+                                    h = Math.round(h * ratio);
+                                  }
+                                  const canvas = document.createElement("canvas");
+                                  canvas.width = w;
+                                  canvas.height = h;
+                                  const ctx = canvas.getContext("2d");
+                                  if (ctx) {
+                                    ctx.fillStyle = "#FFFFFF";
+                                    ctx.fillRect(0, 0, w, h);
+                                    ctx.drawImage(img, 0, 0, w, h);
+                                    const compressed = canvas.toDataURL("image/png");
+                                    setUpiQrUrl(compressed);
+                                  }
+                                };
+                                img.src = String(reader.result || "");
+                              };
+                              reader.readAsDataURL(file);
+                            }}
+                          />
+                        </label>
+                        {upiQrUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setUpiQrUrl("")}
+                            className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer"
+                          >
+                            Remove QR Image
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={upiSaving}
+                          onClick={async () => {
+                            setUpiSaving(true);
+                            setUpiStatusMsg(null);
+                            await savePaymentSettings({
+                              upiId,
+                              payeeName: upiPayeeName,
+                              qrImageUrl: upiQrUrl,
+                            });
+                            setUpiSaving(false);
+                            setUpiStatusMsg("Saved Payment Settings!");
+                            setTimeout(() => setUpiStatusMsg(null), 3000);
+                          }}
+                          className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-60"
+                        >
+                          {upiSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                          <span>Save Payment QR &amp; UPI</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-center justify-center bg-white rounded-2xl p-3 border border-emerald-200 min-h-[120px]">
+                      {upiQrUrl ? (
+                        <>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={upiQrUrl}
+                            alt="Uploaded PhonePe Business QR Preview"
+                            className="w-28 h-28 object-contain rounded-lg"
+                          />
+                          <span className="text-[10px] font-bold text-emerald-700 mt-1">Active QR Preview</span>
+                        </>
+                      ) : (
+                        <div className="text-center text-[11px] text-slate-400 space-y-1">
+                          <QrCode className="w-8 h-8 mx-auto opacity-40" />
+                          <p>{upiId ? "Auto-QR from UPI ID ready" : "No QR uploaded yet"}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -4535,6 +4716,11 @@ export default function AdminDashboardPage() {
                                     {reg.price && (
                                       <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-800 border border-slate-200">
                                         {reg.price}
+                                      </span>
+                                    )}
+                                    {reg.paymentUtr && (
+                                      <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 font-mono">
+                                        UTR: {reg.paymentUtr}
                                       </span>
                                     )}
                                   </div>
@@ -6231,15 +6417,29 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
               {ongoingIsPaid && (
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Fee Amount</label>
-                  <input
-                    type="text"
-                    value={ongoingPrice}
-                    onChange={(e) => setOngoingPrice(e.target.value)}
-                    placeholder="e.g. ₹499"
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
-                  />
+                <div className="space-y-2">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">Fee Amount</label>
+                    <input
+                      type="text"
+                      value={ongoingPrice}
+                      onChange={(e) => setOngoingPrice(e.target.value)}
+                      placeholder="e.g. ₹499"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-emerald-800 mb-1">
+                      Course-Specific UPI ID (Optional — leave blank for Global PhonePe Business QR)
+                    </label>
+                    <input
+                      type="text"
+                      value={ongoingCustomUpiId}
+                      onChange={(e) => setOngoingCustomUpiId(e.target.value)}
+                      placeholder="Leave blank to use global PhonePe Business UPI / QR"
+                      className="w-full px-3 py-1.5 rounded-xl border border-emerald-200 text-xs font-mono"
+                    />
+                  </div>
                 </div>
               )}
             </div>

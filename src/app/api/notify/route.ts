@@ -472,7 +472,7 @@ export async function POST(req: NextRequest) {
     } else if (type === "class_registration") {
       // THEME: ROYAL SAPPHIRE BLUE — Courses Enroll Now
       subject = `📘 [Course Enrollment] ${resolvedClassTitle} • ${details.fullName || "Student"} (${details.preferredMode || "Online"})`;
-      messageBody = `New Course Enrollment Received on SelfRealization Platform\nCourse: ${resolvedClassTitle}\nParticipant Name: ${details.fullName}\nPhone Number: ${details.phone}\nEmail Address: ${details.email || "Not provided"}\n${details.age ? `Age: ${details.age}\n` : ""}Attendance Mode: ${details.preferredMode || "Online"}\nQuestions/Notes: ${details.questions || "None"}\nTimestamp: ${istTimestamp}`;
+      messageBody = `New Course Enrollment Received on SelfRealization Platform\nCourse: ${resolvedClassTitle}\nParticipant Name: ${details.fullName}\nPhone Number: ${details.phone}\nEmail Address: ${details.email || "Not provided"}\n${details.age ? `Age: ${details.age}\n` : ""}Attendance Mode: ${details.preferredMode || "Online"}\n${details.paymentUtr ? `Paid Fee: ${details.price || "Paid"}\nUPI UTR Ref: ${details.paymentUtr}\n` : ""}Questions/Notes: ${details.questions || "None"}\nTimestamp: ${istTimestamp}`;
 
       const classRows: DetailRow[] = [
         { label: "📘 Course / Batch:", valueHtml: `<strong style="color:#1E40AF;font-size:14px;">${esc(resolvedClassTitle)}</strong>` },
@@ -482,6 +482,12 @@ export async function POST(req: NextRequest) {
       ];
       if (details.age) {
         classRows.push({ label: "🎂 Age:", valueHtml: `${esc(details.age)} Years` });
+      }
+      if (details.isPaid || details.paymentUtr) {
+        classRows.push(
+          { label: "💳 Course Fee:", valueHtml: `<strong style="color:#059669;">${esc(details.price || "Paid")}</strong>` },
+          { label: "🧾 UPI UTR / Ref:", valueHtml: `<strong style="font-family:monospace;color:#1E40AF;">${esc(details.paymentUtr || "Pending")}</strong>` }
+        );
       }
       classRows.push(
         { label: "🏫 Attendance Mode:", valueHtml: `<strong style="color:#1D4ED8;">${esc(details.preferredMode || "Online")}</strong>` },
@@ -508,7 +514,25 @@ export async function POST(req: NextRequest) {
     } else if (type === "lms_course_registration") {
       // THEME: EMERALD GREEN — LMS E-Learning Course Registration (Admin Alert)
       subject = `🎓 [LMS Course Registration] ${details.name || "Student"} • ${details.courseTitle || "E-Learning Course"}`;
-      messageBody = `New E-Learning LMS Course Registration (Awaiting Admin Approval)\nCourse: ${details.courseTitle || "E-Learning Course"}\nName: ${details.name}\nEmail: ${details.email}\nWhatsApp: ${details.whatsapp}\nGender: ${details.gender}\nAge: ${details.age}\nOccupation: ${details.occupation}\nCurrent Residence: ${details.currentLocation}\nNative Hometown: ${details.nativePlace}\nTimestamp: ${istTimestamp}`;
+      messageBody = `New E-Learning LMS Course Registration (Awaiting Admin Approval)\nCourse: ${details.courseTitle || "E-Learning Course"}\nName: ${details.name}\nEmail: ${details.email}\nWhatsApp: ${details.whatsapp}\nGender: ${details.gender}\nAge: ${details.age}\nOccupation: ${details.occupation}\nCurrent Residence: ${details.currentLocation}\nNative Hometown: ${details.nativePlace}\n${details.paymentUtr ? `Fee Paid: ${details.paymentAmount || "Paid"}\nUPI UTR Ref: ${details.paymentUtr}\n` : ""}Timestamp: ${istTimestamp}`;
+
+      const lmsRows: DetailRow[] = [
+        { label: "📚 Selected Course:", valueHtml: `<strong style="color:#065F46;font-size:14px;">${esc(details.courseTitle || "E-Learning Course")}</strong>` },
+        { label: "👤 Student Name:", valueHtml: `<strong style="font-size:14px;">${esc(details.name || "N/A")}</strong>` },
+        { label: "✉️ Email Address:", valueHtml: esc(details.email || "N/A") },
+        { label: "📱 WhatsApp Mobile:", valueHtml: phoneLinkHtml },
+        { label: "🎂 Age & Gender:", valueHtml: `${esc(details.age || "N/A")} Years • ${esc(details.gender || "Devotee")}` },
+        { label: "💼 Occupation:", valueHtml: esc(details.occupation || "N/A") },
+        { label: "📍 Current Residence:", valueHtml: esc(details.currentLocation || "N/A") },
+        { label: "🏡 Native Hometown:", valueHtml: esc(details.nativePlace || "N/A") },
+      ];
+      if (details.paymentUtr) {
+        lmsRows.push(
+          { label: "💳 Fee Amount:", valueHtml: `<strong style="color:#059669;">${esc(details.paymentAmount || "Paid")}</strong>` },
+          { label: "🧾 UPI UTR / Ref:", valueHtml: `<strong style="font-family:monospace;color:#065F46;">${esc(details.paymentUtr)}</strong>` }
+        );
+      }
+      lmsRows.push({ label: "⏰ Registered On:", valueHtml: `<span style="color:#6B7280;font-size:12px;">${esc(istTimestamp)}</span>` });
 
       htmlContent = renderBrandedEmail({
         theme: THEMES.emerald,
@@ -518,17 +542,7 @@ export async function POST(req: NextRequest) {
         bannerTitle: `📚 Applied Course: ${details.courseTitle || "E-Learning Course"}`,
         bannerBodyHtml: `<strong>${esc(details.name || "Student")}</strong> has signed up for this LMS course. Open Admin Dashboard &rarr; <strong>LMS Approvals</strong> to approve this student.`,
         sectionHeading: "Student Registration Details",
-        rows: [
-          { label: "📚 Selected Course:", valueHtml: `<strong style="color:#065F46;font-size:14px;">${esc(details.courseTitle || "E-Learning Course")}</strong>` },
-          { label: "👤 Student Name:", valueHtml: `<strong style="font-size:14px;">${esc(details.name || "N/A")}</strong>` },
-          { label: "✉️ Email Address:", valueHtml: esc(details.email || "N/A") },
-          { label: "📱 WhatsApp Mobile:", valueHtml: phoneLinkHtml },
-          { label: "🎂 Age & Gender:", valueHtml: `${esc(details.age || "N/A")} Years • ${esc(details.gender || "Devotee")}` },
-          { label: "💼 Occupation:", valueHtml: esc(details.occupation || "N/A") },
-          { label: "📍 Current Residence:", valueHtml: esc(details.currentLocation || "N/A") },
-          { label: "🏡 Native Hometown:", valueHtml: esc(details.nativePlace || "N/A") },
-          { label: "⏰ Registered On:", valueHtml: `<span style="color:#6B7280;font-size:12px;">${esc(istTimestamp)}</span>` },
-        ],
+        rows: lmsRows,
         cleanPhone,
         whatsappLabel: "WhatsApp Student",
         showAdminButton: true,

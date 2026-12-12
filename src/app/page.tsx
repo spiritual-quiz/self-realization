@@ -840,6 +840,8 @@ export default function HomePage() {
                           isCertificate: item.isCertificate,
                           instructor: item.instructor,
                           instructorHi: item.instructorHi,
+                          customQrUrl: item.customQrUrl,
+                          customUpiId: item.customUpiId,
                         })}
                         className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-amber-500 hover:to-orange-600 shadow-md shadow-emerald-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
                       >

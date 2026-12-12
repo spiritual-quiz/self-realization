@@ -58,6 +58,8 @@ const normalizeClassItem = (id: string, data: any): ClassItem => ({
   instructor: data.instructor || "Vedic Faculty",
   instructorHi: data.instructorHi || "",
   hours: data.hours || "",
+  customQrUrl: data.customQrUrl || "",
+  customUpiId: data.customUpiId || "",
 });
 
 export default function LiveClassesPage() {

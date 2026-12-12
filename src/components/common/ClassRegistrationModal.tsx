@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { db } from "@/lib/firebase/client";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import confetti from "canvas-confetti";
 import { resolveLocalizedField } from "@/lib/bilingualText";
+import UpiPaymentBox from "@/components/common/UpiPaymentBox";
 import { 
   X, 
   Sparkles, 
@@ -42,6 +43,8 @@ export interface ClassItem {
   instructor: string;
   instructorHi?: string;
   hours?: string;
+  customQrUrl?: string;
+  customUpiId?: string;
 }
 
 interface ModalProps {
@@ -56,9 +59,18 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
   const [email, setEmail] = useState("");
   const [preferredMode, setPreferredMode] = useState<"online" | "in_person">("online");
   const [questions, setQuestions] = useState("");
+  const [step, setStep] = useState<"details" | "payment">("details");
+  const [paymentUtr, setPaymentUtr] = useState("");
   const [loading, setLoading] = useState(false);
   const [confirmedId, setConfirmedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setStep("details");
+    setPaymentUtr("");
+    setConfirmedId(null);
+    setError(null);
+  }, [classItem?.id]);
 
   if (!classItem) return null;
 
@@ -85,6 +97,22 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
       return;
     }
 
+    if (classItem.isPaid && step === "details") {
+      setError(null);
+      setStep("payment");
+      return;
+    }
+
+    const cleanUtr = paymentUtr.trim();
+    if (classItem.isPaid && cleanUtr.length < 8) {
+      setError(
+        language === "hi"
+          ? "कृपया भुगतान के बाद कम से कम 8–12 अंकों का वैध UTR / ट्रांज़ैक्शन नंबर दर्ज करें।"
+          : "Please enter a valid 12-digit UPI UTR / Transaction ID (at least 8 characters) after paying."
+      );
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
@@ -102,7 +130,9 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
         email,
         preferredMode,
         questions,
-        paymentStatus: classItem.isPaid ? "demo_confirmed" : "free",
+        paymentStatus: classItem.isPaid ? "upi_submitted" : "free",
+        paymentAmount: classItem.isPaid ? (classItem.price || "Paid") : "Free",
+        paymentUtr: classItem.isPaid ? cleanUtr : "",
         attended: false,
         createdAt: new Date().toISOString(),
       };
@@ -132,11 +162,14 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
             type: "class_registration",
             details: {
               classTitle: classItem.title,
-              fullName,
-              phone,
+              fullName: fullName.trim(),
+              phone: cleanPhone,
               email,
               preferredMode,
-              questions
+              questions,
+              isPaid: classItem.isPaid,
+              price: classItem.price || "Free",
+              paymentUtr: classItem.isPaid ? cleanUtr : "",
             }
           })
         });
@@ -239,6 +272,12 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
                     <span>{classItem.venue} {classItem.roomNumber ? `(${classItem.roomNumber})` : ""}</span>
                   </div>
                 )}
+                {classItem.isPaid && paymentUtr && (
+                  <div className="flex justify-between">
+                    <span className="font-semibold">{language === "hi" ? "UPI UTR संदर्भ:" : "Payment UTR Ref:"}</span>
+                    <span className="font-mono font-bold text-emerald-800">{paymentUtr} ({classItem.price})</span>
+                  </div>
+                )}
                 {classItem.isPaid && (
                   <div className="flex justify-between text-emerald-700 font-bold">
                     <span>{language === "hi" ? "भुगतान स्थिति:" : "Payment Status:"}</span>
@@ -298,6 +337,61 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
                 {language === "hi" ? "बंद करें" : "Close Window"}
               </button>
             </div>
+          ) : step === "payment" && classItem.isPaid ? (
+            <form onSubmit={handleSubmit} className="space-y-3.5">
+              {error && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-xs font-bold leading-relaxed">
+                  {error}
+                </div>
+              )}
+
+              <UpiPaymentBox
+                language={language}
+                courseTitle={resolveLocalizedField(classItem.title, language)}
+                priceLabel={classItem.price}
+                customQrUrl={classItem.customQrUrl}
+                customUpiId={classItem.customUpiId}
+                utrValue={paymentUtr}
+                onUtrChange={(v) => {
+                  setError(null);
+                  setPaymentUtr(v);
+                }}
+              />
+
+              <div className="pt-1 flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setStep("details");
+                  }}
+                  className="w-1/3 py-2.5 px-3 rounded-xl font-bold text-xs text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition-colors cursor-pointer text-center"
+                >
+                  {language === "hi" ? "← वापस" : "← Back"}
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-2/3 py-2.5 px-4 rounded-xl font-black text-white bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 shadow-md shadow-emerald-600/30 transition-all flex items-center justify-center gap-2 disabled:opacity-70 text-xs sm:text-sm cursor-pointer"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>{language === "hi" ? "जमा हो रहा है..." : "Confirming..."}</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4 text-emerald-200" />
+                      <span>
+                        {language === "hi"
+                          ? `भुगतान और पंजीकरण पूर्ण करें`
+                          : `Submit Payment & Book Seat`}
+                      </span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-3.5">
               {error && (
@@ -432,7 +526,7 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
                       <Sparkles className="w-4 h-4 text-emerald-200" />
                       <span>
                         {classItem.isPaid 
-                          ? (language === "hi" ? `सीट बुक करें (${classItem.price})` : `Book (${classItem.price})`)
+                          ? (language === "hi" ? `भुगतान के लिए आगे बढ़ें (${classItem.price})` : `Proceed to Pay (${classItem.price}) →`)
                           : (language === "hi" ? "मुफ्त पंजीकरण करें" : "Confirm Free Seat")}
                       </span>
                     </>
