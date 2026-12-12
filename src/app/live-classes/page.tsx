@@ -8,7 +8,11 @@ import ClassRegistrationModal, { ClassItem } from "@/components/common/ClassRegi
 import { db } from "@/lib/firebase/client";
 import { collection, getDocs, onSnapshot } from "firebase/firestore";
 import { subscribeToCatalogSync } from "@/lib/catalogSync";
-import { resolveImageUrlByTag, fetchImageLibraryFromFirestore } from "@/lib/imageLibrary";
+import {
+  resolveImageUrlByTag,
+  fetchImageLibraryFromFirestore,
+  subscribeImageLibrary,
+} from "@/lib/imageLibrary";
 import { getCardAccent } from "@/lib/cardAccents";
 
 // Zero hardcoded classes: 100% database-driven from Firestore
@@ -49,6 +53,7 @@ const normalizeClassItem = (id: string, data: any): ClassItem => ({
 export default function LiveClassesPage() {
   const { t, language } = useLanguage();
   const [filter, setFilter] = useState<"all" | "free" | "paid">("all");
+  const [, setImageLibTick] = useState(0);
   const [selectedClass, setSelectedClass] = useState<ClassItem | null>(null);
   const [classList, setClassList] = useState<ClassItem[]>(() => {
     if (typeof window !== "undefined") {
@@ -64,7 +69,10 @@ export default function LiveClassesPage() {
   });
 
   useEffect(() => {
-    fetchImageLibraryFromFirestore().catch(() => {});
+    const unsubImages = subscribeImageLibrary(() => setImageLibTick((n) => n + 1));
+    fetchImageLibraryFromFirestore()
+      .then(() => setImageLibTick((n) => n + 1))
+      .catch(() => {});
 
     // 1. Check local storage cache from Admin
     const cached = localStorage.getItem("sr_ongoing_classes");
@@ -112,6 +120,7 @@ export default function LiveClassesPage() {
     });
 
     return () => {
+      unsubImages();
       if (unsubSnapshot) unsubSnapshot();
       unsubSync();
     };

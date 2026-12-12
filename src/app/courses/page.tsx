@@ -22,7 +22,11 @@ import LotusAccent from "@/components/devotional/LotusAccent";
 import { db } from "@/lib/firebase/client";
 import { collection, query, limit, onSnapshot } from "firebase/firestore";
 import { subscribeToCatalogSync, getDeletedCourseIds } from "@/lib/catalogSync";
-import { resolveImageUrlByTag } from "@/lib/imageLibrary";
+import {
+  resolveImageUrlByTag,
+  fetchImageLibraryFromFirestore,
+  subscribeImageLibrary,
+} from "@/lib/imageLibrary";
 import { fetchEnrollmentsByEmail, LMSEnrollmentRecord } from "@/lib/lmsEnrollments";
 import { getStoredLmsLanguages, fetchLmsLanguagesFromFirestore } from "@/lib/lmsLanguages";
 import { getCardAccent } from "@/lib/cardAccents";
@@ -32,6 +36,7 @@ const DEFAULT_COURSES: any[] = [];
 
 export default function CoursesCataloguePage() {
   const { t, language } = useLanguage();
+  const [, setImageLibTick] = useState(0);
   const [courses, setCourses] = useState<any[]>(() => {
     if (typeof window !== "undefined") {
       try {
@@ -55,6 +60,10 @@ export default function CoursesCataloguePage() {
   const [selectedCourseLang, setSelectedCourseLang] = useState<string>("English");
 
   useEffect(() => {
+    const unsubImages = subscribeImageLibrary(() => setImageLibTick((n) => n + 1));
+    fetchImageLibraryFromFirestore()
+      .then(() => setImageLibTick((n) => n + 1))
+      .catch(() => {});
     fetchLmsLanguagesFromFirestore().then(setLmsLanguages).catch(() => {});
     try {
       const sessionRaw = localStorage.getItem("sr_student_session");
@@ -65,6 +74,9 @@ export default function CoursesCataloguePage() {
         }
       }
     } catch (e) {}
+    return () => {
+      unsubImages();
+    };
   }, []);
 
   useEffect(() => {

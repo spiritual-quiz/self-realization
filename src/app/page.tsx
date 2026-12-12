@@ -32,7 +32,12 @@ import ClassRegistrationModal, { ClassItem } from "@/components/common/ClassRegi
 import { db } from "@/lib/firebase/client";
 import { collection, addDoc, serverTimestamp, onSnapshot, query, limit } from "firebase/firestore";
 import { subscribeToCatalogSync, getDeletedCourseIds, getDeletedQuizIds } from "@/lib/catalogSync";
-import { resolveImageUrlByTag, fetchImageLibraryFromFirestore } from "@/lib/imageLibrary";
+import {
+  resolveImageUrlByTag,
+  fetchImageLibraryFromFirestore,
+  subscribeImageLibrary,
+  isImageLibraryHydrated,
+} from "@/lib/imageLibrary";
 import { getCardAccent, getLocalizedQuizText } from "@/lib/cardAccents";
 import {
   WhatsappCommunityCard,
@@ -43,6 +48,7 @@ import confetti from "canvas-confetti";
 
 export default function HomePage() {
   const { t, language } = useLanguage();
+  const [, setImageLibTick] = React.useState(0);
   const [selectedClass, setSelectedClass] = React.useState<ClassItem | null>(null);
 
   // Sacred Temple Darshan Hero Carousel: rv2 -> GV -> JBS2 -> Balaji (3s auto-slide)
@@ -208,7 +214,10 @@ export default function HomePage() {
 
   // Real-Time Listeners & Instant Synchronization (Changes reflect without refresh)
   React.useEffect(() => {
-    fetchImageLibraryFromFirestore().catch(() => {});
+    const unsubImages = subscribeImageLibrary(() => setImageLibTick((n) => n + 1));
+    fetchImageLibraryFromFirestore()
+      .then(() => setImageLibTick((n) => n + 1))
+      .catch(() => {});
     const unsubWhatsapp = subscribeWhatsappCards((list) => {
       setWhatsappCardsList(list);
     });
@@ -323,6 +332,7 @@ export default function HomePage() {
     });
 
     return () => {
+      unsubImages();
       unsubWhatsapp();
       if (unsubCourses) unsubCourses();
       if (unsubQuizzes) unsubQuizzes();
@@ -987,7 +997,10 @@ export default function HomePage() {
                     : "Test your spiritual knowledge, enjoy pleasant chimes, and earn an instant verifiable certificate."
                 );
                 const qCount = q.questionCount || q.questions?.length || 10;
-                const imgUrl = resolveImageUrlByTag(q.image || q.imageUrl || "krishna");
+                const imgUrl = resolveImageUrlByTag(
+                  q.image || q.imageUrl || "krishna",
+                  isImageLibraryHydrated() ? undefined : ""
+                );
                 return (
                   <div
                     key={q.id}
@@ -997,12 +1010,16 @@ export default function HomePage() {
                     <div>
                       <div className={`p-1.5 ${accent.thumbFrame}`}>
                         <div className="relative w-full aspect-video rounded-xl bg-slate-900 overflow-hidden ring-1 ring-white/50">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={imgUrl}
-                            alt={titleStr}
-                            className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
-                          />
+                          {imgUrl ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              src={imgUrl}
+                              alt={titleStr}
+                              className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-gradient-to-br from-amber-950/70 via-stone-900 to-indigo-950/70 animate-pulse" />
+                          )}
                         </div>
                       </div>
 

@@ -5,7 +5,12 @@ import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { HelpCircle, Award, Sparkles, Volume2, ShieldCheck, ArrowRight, Upload, BookOpen } from "lucide-react";
 import LotusAccent from "@/components/devotional/LotusAccent";
-import { resolveImageUrlByTag, fetchImageLibraryFromFirestore } from "@/lib/imageLibrary";
+import {
+  resolveImageUrlByTag,
+  fetchImageLibraryFromFirestore,
+  subscribeImageLibrary,
+  isImageLibraryHydrated,
+} from "@/lib/imageLibrary";
 import { db } from "@/lib/firebase/client";
 import { collection, getDocs, query, limit, onSnapshot } from "firebase/firestore";
 import { subscribeToCatalogSync, getDeletedQuizIds } from "@/lib/catalogSync";
@@ -13,6 +18,7 @@ import { getCardAccent, getLocalizedQuizText } from "@/lib/cardAccents";
 
 export default function QuizOverviewPage() {
   const { t, language } = useLanguage();
+  const [, setImageLibTick] = useState(0);
   const [customQuizzes, setCustomQuizzes] = useState<any[]>(() => {
     if (typeof window !== "undefined") {
       try {
@@ -30,7 +36,10 @@ export default function QuizOverviewPage() {
   });
 
   useEffect(() => {
-    fetchImageLibraryFromFirestore().catch(() => {});
+    const unsubImages = subscribeImageLibrary(() => setImageLibTick((n) => n + 1));
+    fetchImageLibraryFromFirestore()
+      .then(() => setImageLibTick((n) => n + 1))
+      .catch(() => {});
     let unsubSnapshot: (() => void) | null = null;
 
     try {
@@ -92,6 +101,7 @@ export default function QuizOverviewPage() {
     });
 
     return () => {
+      unsubImages();
       if (unsubSnapshot) unsubSnapshot();
       unsubSync();
     };
@@ -152,7 +162,11 @@ export default function QuizOverviewPage() {
                   : "Test your spiritual intellect, earn marks, and receive an official verifiable devotional certificate."
               );
               const questionsCount = q.questionCount || q.questions?.length || q.questions || 10;
-              const imgUrl = resolveImageUrlByTag(q.image || q.imageUrl || "krishna");
+              const rawImgRef = q.image || q.imageUrl || "krishna";
+              const resolvedImgUrl = resolveImageUrlByTag(
+                rawImgRef,
+                isImageLibraryHydrated() ? undefined : ""
+              );
               const accent = getCardAccent(idx);
 
               return (
@@ -165,12 +179,16 @@ export default function QuizOverviewPage() {
                     {/* 1. Auto-Adjusted 16:9 Thumbnail Banner with Distinct Aura Frame */}
                     <div className={`p-1.5 ${accent.thumbFrame}`}>
                       <div className="relative w-full aspect-video rounded-xl bg-gradient-to-br from-amber-950 via-stone-900 to-indigo-950 overflow-hidden ring-1 ring-white/50">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={imgUrl}
-                          alt={titleStr}
-                          className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
-                        />
+                        {resolvedImgUrl ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={resolvedImgUrl}
+                            alt={titleStr}
+                            className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-gradient-to-br from-amber-950/70 via-stone-900 to-indigo-950/70 animate-pulse" />
+                        )}
                       </div>
                     </div>
 

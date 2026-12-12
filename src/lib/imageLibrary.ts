@@ -18,6 +18,35 @@ const IDB_STORE = "images";
 
 // In-memory cache so resolveImageUrlByTag works even when localStorage exceeds 5MB quota
 let memoryImageCache: ImageAsset[] | null = null;
+let imageLibraryHydrated = false;
+const imageLibraryListeners = new Set<(list: ImageAsset[]) => void>();
+
+function notifyImageLibraryListeners(list: ImageAsset[]) {
+  imageLibraryListeners.forEach((cb) => {
+    try {
+      cb(list);
+    } catch (e) {}
+  });
+}
+
+export function isImageLibraryHydrated(): boolean {
+  if (imageLibraryHydrated) return true;
+  if (typeof window !== "undefined") {
+    try {
+      if (localStorage.getItem("sr_image_library") !== null) {
+        return true;
+      }
+    } catch (e) {}
+  }
+  return false;
+}
+
+export function subscribeImageLibrary(cb: (list: ImageAsset[]) => void): () => void {
+  imageLibraryListeners.add(cb);
+  return () => {
+    imageLibraryListeners.delete(cb);
+  };
+}
 
 function saveImageListToLocalStorageSafely(list: ImageAsset[]) {
   if (typeof window === "undefined") return;
@@ -109,6 +138,14 @@ export function getStoredImageLibrary(): ImageAsset[] {
 
 export async function fetchImageLibraryFromFirestore(): Promise<ImageAsset[]> {
   try {
+    // 1. Hydrate fast from IndexedDB first so thumbnails show immediately if cached locally
+    const idbPreload = await idbGetAllImages();
+    if (idbPreload.length > 0 && (!memoryImageCache || memoryImageCache.length === 0)) {
+      memoryImageCache = idbPreload;
+      imageLibraryHydrated = true;
+      notifyImageLibraryListeners(idbPreload);
+    }
+
     const snap = await getDocs(collection(db, "images"));
     const list: ImageAsset[] = [];
     snap.forEach((d) => {
@@ -117,7 +154,7 @@ export async function fetchImageLibraryFromFirestore(): Promise<ImageAsset[]> {
     });
 
     // Also include any IndexedDB-cached items not yet synced to Firestore
-    const idbList = await idbGetAllImages();
+    const idbList = idbPreload.length > 0 ? idbPreload : await idbGetAllImages();
     idbList.forEach((item) => {
       if (item?.id && !list.some((x) => x.id === item.id || x.name.toLowerCase() === item.name?.toLowerCase())) {
         list.push(item);
@@ -125,17 +162,23 @@ export async function fetchImageLibraryFromFirestore(): Promise<ImageAsset[]> {
     });
 
     memoryImageCache = list;
+    imageLibraryHydrated = true;
     await idbReplaceAllImages(list);
     saveImageListToLocalStorageSafely(list);
+    notifyImageLibraryListeners(list);
     return list;
   } catch (e) {
     console.warn("Could not fetch image library from Firestore:", e);
     const idbList = await idbGetAllImages();
+    imageLibraryHydrated = true;
     if (idbList.length > 0) {
       memoryImageCache = idbList;
+      notifyImageLibraryListeners(idbList);
       return idbList;
     }
-    return getStoredImageLibrary();
+    const local = getStoredImageLibrary();
+    notifyImageLibraryListeners(local);
+    return local;
   }
 }
 
@@ -251,7 +294,8 @@ export async function deleteImageFromLibrary(
 
 export function resolveImageUrlByTag(tagName?: string, fallbackUrl?: string): string {
   const DEFAULT_FALLBACK = "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png";
-  if (!tagName) return fallbackUrl || DEFAULT_FALLBACK;
+  const resolvedFallback = fallbackUrl !== undefined ? fallbackUrl : DEFAULT_FALLBACK;
+  if (!tagName) return resolvedFallback;
   const clean = tagName.trim().toLowerCase();
 
   // Direct URL provided
@@ -275,7 +319,7 @@ export function resolveImageUrlByTag(tagName?: string, fallbackUrl?: string): st
     } catch (e) {}
   }
 
-  return fallbackUrl || DEFAULT_FALLBACK;
+  return resolvedFallback;
 }
 
 /**

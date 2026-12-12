@@ -11,8 +11,12 @@ export default function LanguageModal() {
   const { showLangModal, confirmInitialLanguage, language } = useLanguage();
   const [selected, setSelected] = useState<Language>(language || "en");
 
-  // The language selection pop-up must ONLY open on the Home page ('/'), never on login or other pages
-  if (pathname !== "/" || !showLangModal) return null;
+  // Show language selection pop-up once on first visit across public pages (skip auth/admin pages)
+  const isAuthOrAdminRoute =
+    pathname.startsWith("/admin") ||
+    pathname === "/login" ||
+    pathname === "/student/login";
+  if (isAuthOrAdminRoute || !showLangModal) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
