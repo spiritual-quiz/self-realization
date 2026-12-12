@@ -5,6 +5,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { db } from "@/lib/firebase/client";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import confetti from "canvas-confetti";
+import { resolveLocalizedField } from "@/lib/bilingualText";
 import { 
   X, 
   Sparkles, 
@@ -28,13 +29,18 @@ export interface ClassItem {
   isPaid: boolean;
   price?: string;
   date: string;
+  dateHi?: string;
   time: string;
+  timeHi?: string;
   mode: string;
   venue?: string;
+  venueHi?: string;
   roomNumber?: string;
+  roomNumberHi?: string;
   whatsappGroupUrl?: string;
   isCertificate?: boolean;
   instructor: string;
+  instructorHi?: string;
   hours?: string;
 }
 
@@ -60,7 +66,24 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName || !phone) return;
+    if (!fullName.trim()) {
+      setError(
+        language === "hi"
+          ? "कृपया अपना पूरा नाम दर्ज करें।"
+          : "Please enter your full name."
+      );
+      return;
+    }
+
+    const cleanPhone = phone.replace(/\D/g, "");
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      setError(
+        language === "hi"
+          ? "अमान्य मोबाइल नंबर: कृपया +91 के बिना 6, 7, 8 या 9 से शुरू होने वाला 10 अंकों का सही भारतीय व्हाट्सऐप नंबर दर्ज करें।"
+          : "Invalid Mobile Number: Please enter a valid 10-digit Indian WhatsApp number starting with 6, 7, 8, or 9 (without +91)."
+      );
+      return;
+    }
 
     setLoading(true);
     setError(null);
@@ -74,8 +97,8 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
         courseRoom: classItem.roomNumber || "",
         isPaid: classItem.isPaid,
         price: classItem.price || "Free",
-        fullName,
-        phone,
+        fullName: fullName.trim(),
+        phone: cleanPhone,
         email,
         preferredMode,
         questions,
@@ -159,17 +182,17 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
           </div>
 
           <h3 className="text-base sm:text-lg font-bold leading-snug pr-8 text-white">
-            {classItem.title[language]}
+            {resolveLocalizedField(classItem.title, language)}
           </h3>
 
           <div className="mt-2.5 flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
             <span className="flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-emerald-400" />
-              {classItem.date}
+              {resolveLocalizedField(classItem.date, language, classItem.dateHi)}
             </span>
             <span className="flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-emerald-400" />
-              {classItem.time}
+              {resolveLocalizedField(classItem.time, language, classItem.timeHi)}
             </span>
           </div>
         </div>
@@ -277,6 +300,11 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-3.5">
+              {error && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-xs font-bold leading-relaxed">
+                  {error}
+                </div>
+              )}
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-gray-700 uppercase flex items-center gap-1.5">
                   <User className="w-3.5 h-3.5 text-emerald-600" />
@@ -300,9 +328,21 @@ export default function ClassRegistrationModal({ classItem, onClose }: ModalProp
                 <input
                   type="tel"
                   required
+                  inputMode="numeric"
+                  minLength={10}
+                  maxLength={10}
+                  pattern="[6-9][0-9]{9}"
+                  title={
+                    language === "hi"
+                      ? "कृपया +91 के बिना 6, 7, 8 या 9 से शुरू होने वाला 10 अंकों का भारतीय मोबाइल नंबर दर्ज करें"
+                      : "Enter a valid 10-digit Indian mobile number starting with 6-9 (without +91)"
+                  }
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+91 98765 43210"
+                  onChange={(e) => {
+                    setError(null);
+                    setPhone(e.target.value.replace(/\D/g, "").slice(0, 10));
+                  }}
+                  placeholder={language === "hi" ? "9876543210 (+91 के बिना 10 अंक)" : "e.g. 9876543210 (10 digits, no +91)"}
                   className="w-full px-3 py-2 rounded-xl border border-gray-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-hidden text-xs sm:text-sm"
                 />
               </div>

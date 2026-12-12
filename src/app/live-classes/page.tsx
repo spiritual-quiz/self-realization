@@ -14,6 +14,11 @@ import {
   subscribeImageLibrary,
 } from "@/lib/imageLibrary";
 import { getCardAccent } from "@/lib/cardAccents";
+import {
+  resolveLocalizedField,
+  formatCourseMode,
+  getCourseCardLabels,
+} from "@/lib/bilingualText";
 
 // Zero hardcoded classes: 100% database-driven from Firestore
 const INITIAL_CLASSES: ClassItem[] = [];
@@ -40,13 +45,18 @@ const normalizeClassItem = (id: string, data: any): ClassItem => ({
   isPaid: Boolean(data.isPaid),
   price: data.price || (data.isPaid ? "₹499" : undefined),
   date: data.date || "Upcoming",
+  dateHi: data.dateHi || "",
   time: data.time || "06:00 PM IST",
+  timeHi: data.timeHi || "",
   mode: data.mode || "Online / Temple Hall",
   venue: data.venue || "",
+  venueHi: data.venueHi || "",
   roomNumber: data.roomNumber || "",
+  roomNumberHi: data.roomNumberHi || "",
   whatsappGroupUrl: data.whatsappGroupUrl || "",
   isCertificate: data.isCertificate !== false,
   instructor: data.instructor || "Vedic Faculty",
+  instructorHi: data.instructorHi || "",
   hours: data.hours || "",
 });
 
@@ -194,6 +204,19 @@ export default function LiveClassesPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 sm:gap-8">
         {filteredClasses.map((item, idx) => {
           const accent = getCardAccent(idx);
+          const labels = getCourseCardLabels(language);
+          const cardTitle = resolveLocalizedField(
+            item.title,
+            language,
+            undefined,
+            language === "hi" ? "पाठ्यक्रम" : "Course"
+          );
+          const cardDesc = resolveLocalizedField(
+            item.description,
+            language,
+            undefined,
+            labels.defaultDescription
+          );
           return (
           <div
             key={item.id}
@@ -211,7 +234,7 @@ export default function LiveClassesPage() {
                       item.image ||
                       "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png"
                     }
-                    alt={item.title.en || item.title.hi}
+                    alt={cardTitle}
                     className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent pointer-events-none" />
@@ -221,12 +244,12 @@ export default function LiveClassesPage() {
               {/* 2. Compact Card Content Body */}
               <div className="p-3.5 sm:p-4 space-y-2">
                 
-                {/* Course Title (English + Hindi) */}
+                {/* Course Title */}
                 <div>
                   <h3 className={`text-base font-black leading-snug transition-colors ${accent.titleColor}`}>
-                    {item.title.en || item.title.hi}
+                    {cardTitle}
                   </h3>
-                  {item.title.hi && item.title.hi.trim() !== (item.title.en || "").trim() && (
+                  {language === "en" && item.title.hi && item.title.hi.trim() !== (item.title.en || "").trim() && (
                     <p className="text-xs font-bold text-amber-800 mt-0.5">
                       {item.title.hi}
                     </p>
@@ -235,15 +258,14 @@ export default function LiveClassesPage() {
 
                 {/* Short Description */}
                 <p className="text-xs text-slate-600 line-clamp-2 leading-snug">
-                  {item.description && (item.description.en || item.description.hi)
-                    ? (item.description[language] || item.description.en || item.description.hi)
-                    : "A detailed study of Vedic philosophy, devotional lifestyle, and Bhagavad-gita wisdom."}
+                  {cardDesc}
                 </p>
 
                 {/* Speaker & Paid/Free Badge */}
                 <div className="flex items-center justify-between gap-2 pt-0.5">
                   <p className="text-xs font-bold text-slate-800 truncate">
-                    By {item.instructor}
+                    {labels.byPrefix}
+                    {resolveLocalizedField(item.instructor, language, item.instructorHi, labels.defaultInstructor)}
                   </p>
                   <span
                     className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider shrink-0 ${
@@ -252,7 +274,9 @@ export default function LiveClassesPage() {
                         : "bg-emerald-600 text-white"
                     }`}
                   >
-                    {item.isPaid ? (item.price || "PAID") : "FREE"}
+                    {item.isPaid
+                      ? resolveLocalizedField(item.price, language, undefined, labels.paidBadge)
+                      : labels.freeBadge}
                   </span>
                 </div>
 
@@ -260,16 +284,26 @@ export default function LiveClassesPage() {
                 <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] pt-1 border-t border-slate-100">
                   <span className="text-slate-600 font-semibold flex items-center gap-1">
                     <Clock className="w-3 h-3 text-amber-600 shrink-0" />
-                    <span>{item.time || item.hours || "Weekly Session"}</span>
+                    <span>
+                      {resolveLocalizedField(
+                        item.time || item.hours,
+                        language,
+                        item.timeHi,
+                        language === "hi" ? "साप्ताहिक सत्र" : "Weekly Session"
+                      )}
+                    </span>
                   </span>
-                  <span className="text-sky-700 font-bold">Start date - {item.date}</span>
+                  <span className="text-sky-700 font-bold">
+                    {labels.startDatePrefix}
+                    {resolveLocalizedField(item.date, language, item.dateHi)}
+                  </span>
                 </div>
 
                 {/* Certificate Badge (only when enabled in Admin) */}
                 {item.isCertificate !== false && (
                   <div className="flex items-center gap-1.5 text-[11px] text-amber-600 font-semibold">
                     <Award className="w-3.5 h-3.5 text-amber-500" />
-                    <span>Certificate Course</span>
+                    <span>{labels.certificateCourse}</span>
                   </div>
                 )}
 
@@ -277,11 +311,24 @@ export default function LiveClassesPage() {
                 <div className="p-2 bg-slate-50 rounded-xl border border-slate-200/70 text-[11px] text-slate-700 space-y-0.5">
                   <div className="flex items-center gap-1.5 font-bold text-emerald-800">
                     <MapPin className="w-3 h-3 text-emerald-600 shrink-0" />
-                    <span>{item.venue || "Main Temple Hall"}</span>
+                    <span>{resolveLocalizedField(item.venue, language, item.venueHi, labels.defaultVenue)}</span>
                   </div>
                   <div className="flex items-center justify-between text-slate-500 pl-4">
-                    <span>Room: <strong>{item.roomNumber || "TBD"}</strong></span>
-                    <span>Mode: <strong>{item.mode?.trim().toLowerCase() === "both" ? "Online and Offline" : item.mode}</strong></span>
+                    <span>
+                      {labels.roomLabel}{" "}
+                      <strong>
+                        {resolveLocalizedField(
+                          item.roomNumber,
+                          language,
+                          item.roomNumberHi,
+                          language === "hi" ? "शीघ्र घोषित" : "TBD"
+                        )}
+                      </strong>
+                    </span>
+                    <span>
+                      {labels.modeLabel}{" "}
+                      <strong>{formatCourseMode(item.mode, language)}</strong>
+                    </span>
                   </div>
                 </div>
 
@@ -296,7 +343,7 @@ export default function LiveClassesPage() {
                 className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-amber-500 hover:via-orange-500 hover:to-amber-600 shadow-md shadow-emerald-600/25 ring-1 ring-emerald-400/40 transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer text-center"
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-200 shrink-0" />
-                <span>Enroll Now</span>
+                <span>{labels.enrollNow}</span>
                 <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
               </button>
             </div>

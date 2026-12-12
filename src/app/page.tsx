@@ -33,6 +33,11 @@ import { db } from "@/lib/firebase/client";
 import { collection, addDoc, serverTimestamp, onSnapshot, query, limit } from "firebase/firestore";
 import { subscribeToCatalogSync, getDeletedCourseIds, getDeletedQuizIds } from "@/lib/catalogSync";
 import {
+  resolveLocalizedField,
+  formatCourseMode,
+  getCourseCardLabels,
+} from "@/lib/bilingualText";
+import {
   resolveImageUrlByTag,
   fetchImageLibraryFromFirestore,
   subscribeImageLibrary,
@@ -700,10 +705,23 @@ export default function HomePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 sm:gap-8">
               {upcomingClassesList.map((item, idx) => {
                 const accent = getCardAccent(idx);
+                const labels = getCourseCardLabels(language);
                 const thumbUrl =
                   resolveImageUrlByTag(item.image) ||
                   item.image ||
                   "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png";
+                const cardTitle = resolveLocalizedField(
+                  item.title,
+                  language,
+                  undefined,
+                  language === "hi" ? "पाठ्यक्रम" : "Course"
+                );
+                const cardDesc = resolveLocalizedField(
+                  item.description,
+                  language,
+                  undefined,
+                  labels.defaultDescription
+                );
                 return (
                   <div
                     key={item.id}
@@ -716,7 +734,7 @@ export default function HomePage() {
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={thumbUrl}
-                            alt={typeof item.title === "object" ? (item.title.en || item.title.hi) : item.title}
+                            alt={cardTitle}
                             className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
@@ -726,55 +744,74 @@ export default function HomePage() {
                       <div className="p-4 sm:p-5 space-y-2.5">
                         <div>
                           <h3 className={`text-base sm:text-lg font-black leading-snug transition-colors ${accent.titleColor}`}>
-                            {typeof item.title === "object" ? (item.title.en || item.title.hi) : item.title}
+                            {cardTitle}
                           </h3>
-                          {typeof item.title === "object" && item.title.hi && item.title.hi.trim() !== (item.title.en || "").trim() && (
+                          {language === "en" && typeof item.title === "object" && item.title.hi && item.title.hi.trim() !== (item.title.en || "").trim() && (
                             <p className="text-xs font-bold text-amber-800 mt-0.5">{item.title.hi}</p>
                           )}
                         </div>
 
-                        {item.description && (item.description.en || item.description.hi) && (
+                        {cardDesc && (
                           <p className="text-xs text-slate-600 line-clamp-2 leading-snug">
-                            {item.description[language] || item.description.en || item.description.hi}
+                            {cardDesc}
                           </p>
                         )}
 
                         <div className="flex items-center justify-between gap-2 pt-0.5">
                           <p className="text-xs font-bold text-slate-800 truncate">
-                            By {item.instructor || "Vedic Faculty"}
+                            {labels.byPrefix}
+                            {resolveLocalizedField(item.instructor, language, item.instructorHi, labels.defaultInstructor)}
                           </p>
                           <span
                             className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider shrink-0 ${
                               item.isPaid ? "bg-amber-500 text-white" : "bg-emerald-600 text-white"
                             }`}
                           >
-                            {item.isPaid ? (item.price || "PAID") : "FREE"}
+                            {item.isPaid
+                              ? resolveLocalizedField(item.price, language, undefined, labels.paidBadge)
+                              : labels.freeBadge}
                           </span>
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] pt-1 border-t border-slate-100">
                           <span className="text-slate-600 font-semibold flex items-center gap-1">
                             <Clock className="w-3 h-3 text-amber-600 shrink-0" />
-                            <span>{item.time}</span>
+                            <span>{resolveLocalizedField(item.time, language, item.timeHi)}</span>
                           </span>
-                          <span className="text-sky-700 font-bold">Start date - {item.date}</span>
+                          <span className="text-sky-700 font-bold">
+                            {labels.startDatePrefix}
+                            {resolveLocalizedField(item.date, language, item.dateHi)}
+                          </span>
                         </div>
 
                         {item.isCertificate !== false && (
                           <div className="flex items-center gap-1.5 text-[11px] text-amber-600 font-semibold">
                             <Award className="w-3.5 h-3.5 text-amber-500" />
-                            <span>Certificate Course</span>
+                            <span>{labels.certificateCourse}</span>
                           </div>
                         )}
 
                         <div className="p-2 bg-slate-50 rounded-xl border border-slate-200/70 text-[11px] text-slate-700 space-y-0.5">
                           <div className="flex items-center gap-1.5 font-bold text-emerald-800">
                             <MapPin className="w-3 h-3 text-emerald-600 shrink-0" />
-                            <span>{item.venue || "Main Temple Hall"}</span>
+                            <span>{resolveLocalizedField(item.venue, language, item.venueHi, labels.defaultVenue)}</span>
                           </div>
                           <div className="flex items-center justify-between text-slate-500 pl-4">
-                            <span>Room: <strong>{item.roomNumber || "TBD"}</strong></span>
-                            <span>Mode: <strong>{item.mode?.trim().toLowerCase() === "both" ? "Online and Offline" : item.mode}</strong></span>
+                            <span>
+                              {labels.roomLabel}{" "}
+                              <strong>
+                                {resolveLocalizedField(
+                                  item.roomNumber,
+                                  language,
+                                  item.roomNumberHi,
+                                  language === "hi" ? "शीघ्र घोषित" : "TBD"
+                                )}
+                              </strong>
+                            </span>
+                            <span>
+                              {labels.modeLabel}{" "}
+                              <strong>{formatCourseMode(item.mode, language)}</strong>
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -791,18 +828,23 @@ export default function HomePage() {
                           isPaid: item.isPaid,
                           price: item.price,
                           date: item.date,
+                          dateHi: item.dateHi,
                           time: item.time,
+                          timeHi: item.timeHi,
                           mode: item.mode,
                           venue: item.venue,
+                          venueHi: item.venueHi,
                           roomNumber: item.roomNumber,
+                          roomNumberHi: item.roomNumberHi,
                           whatsappGroupUrl: item.whatsappGroupUrl,
                           isCertificate: item.isCertificate,
                           instructor: item.instructor,
+                          instructorHi: item.instructorHi,
                         })}
                         className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-amber-500 hover:to-orange-600 shadow-md shadow-emerald-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
                       >
                         <Sparkles className="w-3.5 h-3.5 text-amber-200" />
-                        <span>Enroll Now</span>
+                        <span>{labels.enrollNow}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -855,8 +897,14 @@ export default function HomePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 sm:gap-8">
               {lmsCourses.map((c, idx) => {
                 const accent = getCardAccent(idx + 2);
-                const titleStr = typeof c.title === "object" ? (c.title.en || c.title.hi) : c.title;
-                const descStr = typeof c.desc === "object" ? (c.desc.en || c.desc.hi) : c.desc;
+                const labels = getCourseCardLabels(language);
+                const titleStr = resolveLocalizedField(c.title, language, undefined, language === "hi" ? "पाठ्यक्रम" : "Course");
+                const descStr = resolveLocalizedField(
+                  c.desc,
+                  language,
+                  undefined,
+                  language === "hi" ? "मार्गदर्शन सहित इंटरैक्टिव स्व-गति वैदिक शिक्षण मॉड्यूल।" : "Interactive self-paced Vedic learning module with guidance."
+                );
                 const thumbUrl =
                   resolveImageUrlByTag(c.thumbnail || c.image) ||
                   c.thumbnail ||
@@ -882,7 +930,7 @@ export default function HomePage() {
                             {c.courseLanguage || "English"} • LMS
                           </div>
                           <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/65 text-[10px] font-bold text-white">
-                            {c.duration || "4 Hours"}
+                            {c.duration || (language === "hi" ? "4 घंटे" : "4 Hours")}
                           </div>
                         </div>
                       </div>
@@ -892,33 +940,33 @@ export default function HomePage() {
                           {titleStr}
                         </h3>
                         <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                          {descStr || "Interactive self-paced Vedic learning module with guidance."}
+                          {descStr}
                         </p>
                         <div className="flex items-center justify-between gap-2 pt-0.5">
                           <p className="text-xs font-bold text-slate-800 truncate">
-                            By {c.instructor || "ISKCON NVCC Scholars"}
+                            {labels.byPrefix}{c.instructor || "ISKCON NVCC Scholars"}
                           </p>
                           <span
                             className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider shrink-0 ${
                               c.isPaid ? "bg-amber-500 text-white" : "bg-emerald-600 text-white"
                             }`}
                           >
-                            {c.isPaid ? (c.price || "PAID") : "FREE"}
+                            {c.isPaid ? (c.price || labels.paidBadge) : labels.freeBadge}
                           </span>
                         </div>
                         {c.isCertificate !== false && (
                           <div className="flex items-center gap-1.5 text-[11px] text-amber-600 font-semibold">
                             <Award className="w-3.5 h-3.5 text-amber-500" />
-                            <span>Certificate Course</span>
+                            <span>{labels.certificateCourse}</span>
                           </div>
                         )}
                         <div className="p-2 bg-slate-50 rounded-xl border border-slate-200/70 text-[11px] text-slate-700 flex items-center justify-between">
                           <span className="flex items-center gap-1 font-bold text-emerald-800">
                             <PlayCircle className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>{c.lessons || (c.modules ? `${c.modules.length} Lessons` : "6 Lessons")}</span>
+                            <span>{c.lessons || (c.modules ? (language === "hi" ? `${c.modules.length} पाठ` : `${c.modules.length} Lessons`) : (language === "hi" ? "6 पाठ" : "6 Lessons"))}</span>
                           </span>
                           <span className="text-slate-500">
-                            Level: <strong>{c.level || "Beginner"}</strong>
+                            {language === "hi" ? "स्तर:" : "Level:"} <strong>{c.level || (language === "hi" ? "प्रारंभिक" : "Beginner")}</strong>
                           </span>
                         </div>
                       </div>
@@ -930,7 +978,7 @@ export default function HomePage() {
                         className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-amber-600 via-orange-500 to-amber-600 hover:from-emerald-600 hover:to-teal-600 shadow-md shadow-amber-600/25 flex items-center justify-center gap-2 transition-all"
                       >
                         <Sparkles className="w-3.5 h-3.5 text-amber-100" />
-                        <span>Enroll Now</span>
+                        <span>{labels.enrollNow}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </Link>
                     </div>

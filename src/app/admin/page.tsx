@@ -459,8 +459,11 @@ export default function AdminDashboardPage() {
   const [ongoingSubtitleEn, setOngoingSubtitleEn] = useState("");
   const [ongoingSubtitleHi, setOngoingSubtitleHi] = useState("");
   const [ongoingInstructor, setOngoingInstructor] = useState("Resident Mentors");
+  const [ongoingInstructorHi, setOngoingInstructorHi] = useState("");
   const [ongoingDate, setOngoingDate] = useState("Every Sunday");
+  const [ongoingDateHi, setOngoingDateHi] = useState("");
   const [ongoingTime, setOngoingTime] = useState("06:00 PM – 07:30 PM IST");
+  const [ongoingTimeHi, setOngoingTimeHi] = useState("");
   const [ongoingMode, setOngoingMode] = useState<"Online" | "Offline" | "Both">("Both");
   const [ongoingStatus, setOngoingStatus] = useState<"Ongoing" | "Upcoming" | "Completed">("Ongoing");
   const [ongoingIsPaid, setOngoingIsPaid] = useState(false);
@@ -469,7 +472,9 @@ export default function AdminDashboardPage() {
   const [ongoingDescEn, setOngoingDescEn] = useState("");
   const [ongoingDescHi, setOngoingDescHi] = useState("");
   const [ongoingVenue, setOngoingVenue] = useState("Main Temple Hall");
+  const [ongoingVenueHi, setOngoingVenueHi] = useState("");
   const [ongoingRoomNumber, setOngoingRoomNumber] = useState("Hall 204");
+  const [ongoingRoomNumberHi, setOngoingRoomNumberHi] = useState("");
   const [ongoingWhatsappUrl, setOngoingWhatsappUrl] = useState("https://chat.whatsapp.com/SelfRealizationGita");
   const [ongoingImage, setOngoingImage] = useState("https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png");
 
@@ -1554,8 +1559,11 @@ export default function AdminDashboardPage() {
     setOngoingSubtitleEn("");
     setOngoingSubtitleHi("");
     setOngoingInstructor("H.G. Gauranga Das");
+    setOngoingInstructorHi("");
     setOngoingDate("Every Sunday");
+    setOngoingDateHi("");
     setOngoingTime("06:00 PM – 07:30 PM IST");
+    setOngoingTimeHi("");
     setOngoingMode("Both");
     setOngoingStatus("Ongoing");
     setOngoingIsPaid(false);
@@ -1564,7 +1572,9 @@ export default function AdminDashboardPage() {
     setOngoingDescEn("");
     setOngoingDescHi("");
     setOngoingVenue("Main Temple Hall");
+    setOngoingVenueHi("");
     setOngoingRoomNumber("Hall 204");
+    setOngoingRoomNumberHi("");
     setOngoingWhatsappUrl("https://chat.whatsapp.com/SelfRealizationGita");
     setOngoingImage("https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png");
     setShowOngoingModal(true);
@@ -1573,21 +1583,26 @@ export default function AdminDashboardPage() {
   const handleOpenEditOngoing = (c: any) => {
     setEditingOngoingId(c.id);
     setOngoingTitleEn(c.title?.en || "");
-    setOngoingTitleHi(c.title?.hi || "");
+    setOngoingTitleHi(c.title?.hi && c.title?.hi !== c.title?.en ? c.title.hi : "");
     setOngoingSubtitleEn(c.subtitle?.en || "");
     setOngoingSubtitleHi(c.subtitle?.hi || "");
     setOngoingInstructor(c.instructor || "");
+    setOngoingInstructorHi(c.instructorHi || "");
     setOngoingDate(c.date || "");
+    setOngoingDateHi(c.dateHi || "");
     setOngoingTime(c.time || "");
+    setOngoingTimeHi(c.timeHi || "");
     setOngoingMode(c.mode || "Both");
     setOngoingStatus(c.status || "Ongoing");
     setOngoingIsPaid(c.isPaid || false);
     setOngoingPrice(c.price || "Free Access");
     setOngoingIsCertificate(c.isCertificate !== false);
     setOngoingDescEn(c.description?.en || "");
-    setOngoingDescHi(c.description?.hi || "");
+    setOngoingDescHi(c.description?.hi && c.description?.hi !== c.description?.en ? c.description.hi : "");
     setOngoingVenue(c.venue || "Main Temple Hall");
+    setOngoingVenueHi(c.venueHi || "");
     setOngoingRoomNumber(c.roomNumber || "Hall 204");
+    setOngoingRoomNumberHi(c.roomNumberHi || "");
     setOngoingWhatsappUrl(c.whatsappGroupUrl || "https://chat.whatsapp.com/SelfRealizationGita");
     setOngoingImage(c.image || "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png");
     setShowOngoingModal(true);
@@ -1597,19 +1612,24 @@ export default function AdminDashboardPage() {
     if (!ongoingTitleEn.trim()) return;
     const item = {
       id: editingOngoingId || `ongoing-${Date.now()}`,
-      title: { en: ongoingTitleEn, hi: ongoingTitleHi || ongoingTitleEn },
+      title: { en: ongoingTitleEn, hi: ongoingTitleHi.trim() || ongoingTitleEn },
       subtitle: { en: ongoingSubtitleEn, hi: ongoingSubtitleHi || ongoingSubtitleEn },
       instructor: ongoingInstructor,
+      instructorHi: ongoingInstructorHi.trim(),
       date: ongoingDate,
+      dateHi: ongoingDateHi.trim(),
       time: ongoingTime,
+      timeHi: ongoingTimeHi.trim(),
       mode: ongoingMode,
       status: ongoingStatus,
       isPaid: ongoingIsPaid,
       price: ongoingIsPaid ? ongoingPrice : "Free Access",
       isCertificate: ongoingIsCertificate,
-      description: { en: ongoingDescEn, hi: ongoingDescHi || ongoingDescEn },
+      description: { en: ongoingDescEn, hi: ongoingDescHi.trim() },
       venue: ongoingVenue,
+      venueHi: ongoingVenueHi.trim(),
       roomNumber: ongoingRoomNumber,
+      roomNumberHi: ongoingRoomNumberHi.trim(),
       whatsappGroupUrl: ongoingWhatsappUrl,
       image: ongoingImage,
       registrationOpen: true
@@ -6092,7 +6112,7 @@ export default function AdminDashboardPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Instructor / Speaker</label>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Instructor / Speaker (English)</label>
                 <input
                   type="text"
                   value={ongoingInstructor}
@@ -6102,7 +6122,20 @@ export default function AdminDashboardPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Date / Day</label>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Instructor / Speaker (Hindi)</label>
+                <input
+                  type="text"
+                  value={ongoingInstructorHi}
+                  onChange={(e) => setOngoingInstructorHi(e.target.value)}
+                  placeholder="उदा. माधव चरण दास"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Date / Day (English)</label>
                 <input
                   type="text"
                   value={ongoingDate}
@@ -6111,11 +6144,21 @@ export default function AdminDashboardPage() {
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Date / Day (Hindi)</label>
+                <input
+                  type="text"
+                  value={ongoingDateHi}
+                  onChange={(e) => setOngoingDateHi(e.target.value)}
+                  placeholder="उदा. हर रविवार"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                />
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Timing</label>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Timing (English)</label>
                 <input
                   type="text"
                   value={ongoingTime}
@@ -6124,6 +6167,19 @@ export default function AdminDashboardPage() {
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Timing (Hindi)</label>
+                <input
+                  type="text"
+                  value={ongoingTimeHi}
+                  onChange={(e) => setOngoingTimeHi(e.target.value)}
+                  placeholder="उदा. शाम 07:00 – 08:30 बजे"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">Attendance Mode</label>
                 <select
@@ -6203,20 +6259,32 @@ export default function AdminDashboardPage() {
               </span>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Description (English)</label>
-              <textarea
-                rows={3}
-                value={ongoingDescEn}
-                onChange={(e) => setOngoingDescEn(e.target.value)}
-                placeholder="Overview of this weekly course or masterclass..."
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Description (English)</label>
+                <textarea
+                  rows={3}
+                  value={ongoingDescEn}
+                  onChange={(e) => setOngoingDescEn(e.target.value)}
+                  placeholder="Overview of this weekly course or masterclass..."
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Description (Hindi)</label>
+                <textarea
+                  rows={3}
+                  value={ongoingDescHi}
+                  onChange={(e) => setOngoingDescHi(e.target.value)}
+                  placeholder="वैदिक दर्शन, भक्तिमय जीवनशैली और भगवद्गीता के ज्ञान का विस्तृत अध्ययन..."
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Conducting Venue</label>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Conducting Venue (English)</label>
                 <input
                   type="text"
                   value={ongoingVenue}
@@ -6226,12 +6294,35 @@ export default function AdminDashboardPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Room Number Details</label>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Conducting Venue (Hindi)</label>
+                <input
+                  type="text"
+                  value={ongoingVenueHi}
+                  onChange={(e) => setOngoingVenueHi(e.target.value)}
+                  placeholder="उदा. मुख्य मंदिर हॉल / ऑनलाइन ज़ूम"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Room Number Details (English)</label>
                 <input
                   type="text"
                   value={ongoingRoomNumber}
                   onChange={(e) => setOngoingRoomNumber(e.target.value)}
-                  placeholder="e.g. Hall 204"
+                  placeholder="e.g. Room no. 25"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Room Number Details (Hindi)</label>
+                <input
+                  type="text"
+                  value={ongoingRoomNumberHi}
+                  onChange={(e) => setOngoingRoomNumberHi(e.target.value)}
+                  placeholder="उदा. कक्ष क्र. 25"
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
                 />
               </div>
