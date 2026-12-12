@@ -68,10 +68,8 @@ import {
 } from "@/lib/lmsEnrollments";
 import { 
   AudioTrack, 
-  DEFAULT_BG_MUSIC, 
-  DEFAULT_CORRECT_SOUNDS, 
-  DEFAULT_WRONG_SOUNDS, 
   getStoredAudioLibrary,
+  getStoredAudioLibraryAsync,
   fetchAudioLibraryFromFirestore,
   saveAudioTrack,
   saveAudioTrackAsync,
@@ -162,10 +160,10 @@ export default function AdminDashboardPage() {
     }
   }, [activeTab]);
 
-  // Central Audio Library State
-  const [bgTracks, setBgTracks] = useState<AudioTrack[]>(DEFAULT_BG_MUSIC);
-  const [correctSounds, setCorrectSounds] = useState<AudioTrack[]>(DEFAULT_CORRECT_SOUNDS);
-  const [wrongSounds, setWrongSounds] = useState<AudioTrack[]>(DEFAULT_WRONG_SOUNDS);
+  // Central Audio Library State (start empty so deleted defaults never flash before storage loads)
+  const [bgTracks, setBgTracks] = useState<AudioTrack[]>([]);
+  const [correctSounds, setCorrectSounds] = useState<AudioTrack[]>([]);
+  const [wrongSounds, setWrongSounds] = useState<AudioTrack[]>([]);
 
   // Audio Upload Form State
   const [mediaActiveSubTab, setMediaActiveSubTab] = useState<"audio" | "banners" | "questions">("audio");
@@ -188,6 +186,9 @@ export default function AdminDashboardPage() {
   const [newImageCategory, setNewImageCategory] = useState<"Deity" | "Philosophy" | "Temple" | "Course">("Deity");
   const [newImageUrl, setNewImageUrl] = useState("");
   const [imageUploading, setImageUploading] = useState(false);
+  const [imageSaving, setImageSaving] = useState(false);
+  const [imageStatusMsg, setImageStatusMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const imageLibraryFileRef = useRef<HTMLInputElement>(null);
   const [copiedTag, setCopiedTag] = useState<string | null>(null);
 
   // Analytics & Collections State (Initialized synchronously from localStorage to prevent any count flicker on refresh)
@@ -596,6 +597,11 @@ export default function AdminDashboardPage() {
         if (parsed?.email) setAdminEmail(parsed.email);
       } catch (e) {}
       setIsAuthenticated(true);
+      getStoredAudioLibraryAsync().then((localAudio) => {
+        setBgTracks(localAudio.bgTracks);
+        setCorrectSounds(localAudio.correctSounds);
+        setWrongSounds(localAudio.wrongSounds);
+      });
       fetchDashboardData();
 
       // Real-time listener for quiz attendees
@@ -972,6 +978,7 @@ export default function AdminDashboardPage() {
   // --- IMAGE LIBRARY HANDLERS (Requirement: Separate Banner vs Individual Question Images) ---
   const handleUploadImageFile = async (file: File, target: "banner" | "question" = newImageTargetType) => {
     if (!file) return;
+    setImageStatusMsg(null);
     setImageUploading(true);
     try {
       const dataUrl = target === "banner"
@@ -986,13 +993,14 @@ export default function AdminDashboardPage() {
         setNewImageTitle(file.name.replace(/\.[^/.]+$/, ""));
       }
     } catch (err) {
-      alert("Could not process image file: " + err);
+      setImageStatusMsg({ type: "error", text: "Could not process image file: " + err });
     } finally {
       setImageUploading(false);
     }
   };
 
   const handleOpenEditImage = (asset: ImageAsset) => {
+    setImageStatusMsg(null);
     setEditingImageId(asset.id);
     setNewImageTag(asset.name);
     setNewImageTitle(asset.title);
@@ -1005,14 +1013,20 @@ export default function AdminDashboardPage() {
   };
 
   const handleSaveNewImage = async () => {
+    setImageStatusMsg(null);
+    if (imageUploading) {
+      setImageStatusMsg({ type: "error", text: "Image is still optimizing. Please wait a moment and try again." });
+      return;
+    }
     if (!newImageTag.trim()) {
-      alert("Please provide an image name/tag (e.g. krishna, rama, vishnu).");
+      setImageStatusMsg({ type: "error", text: "Please provide an image name/tag (e.g. krishna, rama, vishnu)." });
       return;
     }
     if (!newImageUrl.trim()) {
-      alert("Please upload an image or provide an image URL.");
+      setImageStatusMsg({ type: "error", text: "Please upload an image or provide an image URL." });
       return;
     }
+
     const previousAsset = editingImageId
       ? imageAssets.find((a) => a.id === editingImageId)
       : imageAssets.find((a) => a.url.trim() === newImageUrl.trim());
@@ -1027,47 +1041,69 @@ export default function AdminDashboardPage() {
       category: newImageCategory,
       targetType: newImageTargetType
     };
-    const updated = await saveImageToLibrary(asset);
-    setImageAssets(updated);
 
-    // Keep quiz/course references pointing to the renamed tag cleanly
-    if (oldTag && oldTag !== newTag) {
-      const updatedQuizzes = customQuizzes.map((q) => {
-        let changed = false;
-        const nextQ = { ...q };
-        if (typeof nextQ.image === "string" && nextQ.image.trim().toLowerCase() === oldTag) {
-          nextQ.image = newTag;
-          changed = true;
-        }
-        if (Array.isArray(nextQ.questions)) {
-          nextQ.questions = nextQ.questions.map((ques: any) => {
-            if (typeof ques.imageUrl === "string" && ques.imageUrl.trim().toLowerCase() === oldTag) {
-              changed = true;
-              return { ...ques, imageUrl: newTag };
-            }
-            return ques;
-          });
-        }
-        if (changed) {
-          setDoc(doc(db, "quizzes", q.id), nextQ, { merge: true }).catch(() => {});
-        }
-        return nextQ;
-      });
-      setCustomQuizzes(updatedQuizzes);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("sr_custom_quizzes", JSON.stringify(updatedQuizzes));
+    setImageSaving(true);
+    try {
+      const updated = await saveImageToLibrary(asset, imageAssets);
+      setImageAssets(updated);
+
+      // Keep quiz/course references pointing to the renamed tag cleanly
+      if (oldTag && oldTag !== newTag) {
+        const updatedQuizzes = customQuizzes.map((q) => {
+          let changed = false;
+          const nextQ = { ...q };
+          if (typeof nextQ.image === "string" && nextQ.image.trim().toLowerCase() === oldTag) {
+            nextQ.image = newTag;
+            changed = true;
+          }
+          if (Array.isArray(nextQ.questions)) {
+            nextQ.questions = nextQ.questions.map((ques: any) => {
+              if (typeof ques.imageUrl === "string" && ques.imageUrl.trim().toLowerCase() === oldTag) {
+                changed = true;
+                return { ...ques, imageUrl: newTag };
+              }
+              return ques;
+            });
+          }
+          if (changed) {
+            setDoc(doc(db, "quizzes", q.id), nextQ, { merge: true }).catch(() => {});
+          }
+          return nextQ;
+        });
+        setCustomQuizzes(updatedQuizzes);
+        try {
+          localStorage.setItem("sr_custom_quizzes", JSON.stringify(updatedQuizzes));
+        } catch (e) {}
       }
-    }
 
-    setEditingImageId(null);
-    setNewImageTag("");
-    setNewImageTitle("");
-    setNewImageUrl("");
+      const wasEditing = Boolean(editingImageId);
+      setEditingImageId(null);
+      setNewImageTag("");
+      setNewImageTitle("");
+      setNewImageUrl("");
+      if (imageLibraryFileRef.current) {
+        imageLibraryFileRef.current.value = "";
+      }
+      setImageStatusMsg({
+        type: "success",
+        text: wasEditing
+          ? `Updated image "${newTag}" in Image Library.`
+          : `Saved "${newTag}" to Image Library.`,
+      });
+    } catch (err: any) {
+      console.error("Failed to save image:", err);
+      setImageStatusMsg({
+        type: "error",
+        text: err?.message || "Failed to save image to gallery. Please try again.",
+      });
+    } finally {
+      setImageSaving(false);
+    }
   };
 
   const handleDeleteImage = async (idOrName: string) => {
     if (!confirm(`Are you sure you want to remove image '${idOrName}' from library?`)) return;
-    const updated = await deleteImageFromLibrary(idOrName);
+    const updated = await deleteImageFromLibrary(idOrName, imageAssets);
     setImageAssets(updated);
   };
 
@@ -1092,8 +1128,8 @@ export default function AdminDashboardPage() {
         url: dataUrl,
         category: "Philosophy"
       };
-      await saveImageToLibrary(asset);
-      setImageAssets(getStoredImageLibrary());
+      const updated = await saveImageToLibrary(asset, imageAssets);
+      setImageAssets(updated);
       setQuestionFormData(prev => ({ ...prev, imageUrl: tag }));
     } catch (e) {
       console.error("Could not upload question image:", e);
@@ -1841,7 +1877,7 @@ export default function AdminDashboardPage() {
         category: "Philosophy",
         targetType: "question",
       };
-      const updatedLib = await saveImageToLibrary(asset);
+      const updatedLib = await saveImageToLibrary(asset, imageAssets);
       setImageAssets(updatedLib);
       await applyImageToAllQuestionsInQuiz(tag);
     } catch (e) {
@@ -3520,7 +3556,11 @@ export default function AdminDashboardPage() {
 
                 <button
                   type="button"
-                  onClick={() => setMediaActiveSubTab("banners")}
+                  onClick={() => {
+                    setMediaActiveSubTab("banners");
+                    setNewImageTargetType("banner");
+                    setImageStatusMsg(null);
+                  }}
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
                     mediaActiveSubTab === "banners"
                       ? "bg-amber-600 text-white shadow-sm"
@@ -3533,7 +3573,11 @@ export default function AdminDashboardPage() {
 
                 <button
                   type="button"
-                  onClick={() => setMediaActiveSubTab("questions")}
+                  onClick={() => {
+                    setMediaActiveSubTab("questions");
+                    setNewImageTargetType("question");
+                    setImageStatusMsg(null);
+                  }}
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
                     mediaActiveSubTab === "questions"
                       ? "bg-amber-600 text-white shadow-sm"
@@ -3845,6 +3889,7 @@ export default function AdminDashboardPage() {
                       <span className="text-xs font-bold text-amber-900 block">Choose Image File from Computer</span>
                       <span className="text-[10px] text-gray-500 block mt-0.5">Auto-converts to 800 × 500 px (16:9)</span>
                       <input
+                        ref={imageLibraryFileRef}
                         type="file"
                         accept="image/*"
                         onChange={(e) => e.target.files?.[0] && handleUploadImageFile(e.target.files[0])}
@@ -3877,6 +3922,18 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
+                {imageStatusMsg && (
+                  <div
+                    className={`p-3 rounded-xl text-xs font-bold border ${
+                      imageStatusMsg.type === "success"
+                        ? "bg-emerald-50 border-emerald-300 text-emerald-900"
+                        : "bg-rose-50 border-rose-300 text-rose-800"
+                    }`}
+                  >
+                    {imageStatusMsg.text}
+                  </div>
+                )}
+
                 <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
                   {editingImageId && (
                     <button
@@ -3886,6 +3943,7 @@ export default function AdminDashboardPage() {
                         setNewImageTag("");
                         setNewImageTitle("");
                         setNewImageUrl("");
+                        setImageStatusMsg(null);
                       }}
                       className="px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs cursor-pointer"
                     >
@@ -3895,11 +3953,25 @@ export default function AdminDashboardPage() {
                   <button
                     type="button"
                     onClick={handleSaveNewImage}
-                    disabled={imageUploading}
-                    className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs cursor-pointer shadow-md flex items-center gap-1.5"
+                    disabled={imageUploading || imageSaving}
+                    className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs cursor-pointer shadow-md flex items-center gap-1.5 disabled:opacity-50"
                   >
-                    {editingImageId ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                    <span>{editingImageId ? "Update Image" : "Save to Image Library"}</span>
+                    {imageSaving ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : editingImageId ? (
+                      <Check className="w-4 h-4" />
+                    ) : (
+                      <Plus className="w-4 h-4" />
+                    )}
+                    <span>
+                      {imageSaving
+                        ? "Saving Image..."
+                        : imageUploading
+                        ? "Optimizing..."
+                        : editingImageId
+                        ? "Update Image"
+                        : "Save to Image Library"}
+                    </span>
                   </button>
                 </div>
               </div>

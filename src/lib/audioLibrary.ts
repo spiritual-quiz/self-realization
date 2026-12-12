@@ -103,6 +103,8 @@ function getStorageKeyForType(type: "bg" | "correct" | "wrong"): string {
     : "sr_audio_wrong_sounds";
 }
 
+const DELETED_AUDIO_META_DOC_ID = "_deleted_defaults";
+
 function getDeletedIds(): string[] {
   if (typeof window === "undefined") return [];
   try {
@@ -117,8 +119,31 @@ function getDeletedIds(): string[] {
 function setDeletedIds(ids: string[]) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem("sr_deleted_audio_ids", JSON.stringify(ids));
+    localStorage.setItem("sr_deleted_audio_ids", JSON.stringify(Array.from(new Set(ids))));
   } catch (e) {}
+}
+
+async function syncDeletedIdsWithFirestore(extraNewIds: string[] = []): Promise<string[]> {
+  const local = getDeletedIds();
+  const mergedSet = new Set<string>([...local, ...extraNewIds]);
+  try {
+    const metaRef = doc(db, "audio_library", DELETED_AUDIO_META_DOC_ID);
+    const snap = await getDoc(metaRef);
+    const remoteIds: string[] = snap.exists() && Array.isArray(snap.data()?.ids) ? snap.data().ids : [];
+    remoteIds.forEach((id) => {
+      if (id) mergedSet.add(id);
+    });
+    const merged = Array.from(mergedSet);
+    setDeletedIds(merged);
+    if (extraNewIds.length > 0 || merged.length !== remoteIds.length) {
+      await setDoc(metaRef, { ids: merged, updatedAt: new Date().toISOString() }, { merge: true });
+    }
+    return merged;
+  } catch (e) {
+    const fallback = Array.from(mergedSet);
+    setDeletedIds(fallback);
+    return fallback;
+  }
 }
 
 // --- IndexedDB Helpers (Stores large MP3/WAV files without localStorage 5MB quota failures) ---
@@ -377,7 +402,15 @@ async function syncTrackToFirestore(track: AudioTrack): Promise<boolean> {
 export async function saveAudioTrackAsync(
   track: AudioTrack
 ): Promise<{ bundle: AudioLibraryBundle; cloudSynced: boolean }> {
-  setDeletedIds(getDeletedIds().filter((id) => id !== track.id && id !== track.url));
+  const updatedDeleted = getDeletedIds().filter((id) => id !== track.id && id !== track.url);
+  setDeletedIds(updatedDeleted);
+  try {
+    await setDoc(
+      doc(db, "audio_library", DELETED_AUDIO_META_DOC_ID),
+      { ids: updatedDeleted, updatedAt: new Date().toISOString() },
+      { merge: true }
+    );
+  } catch (e) {}
 
   // 1. Always save locally in IndexedDB first so UI updates immediately without quota failure
   let finalTrack = { ...track };
@@ -439,23 +472,26 @@ async function reassembleFirestoreTrack(docData: any, docId: string): Promise<Au
 }
 
 export async function fetchAudioLibraryFromFirestore(): Promise<AudioLibraryBundle> {
+  const deletedIds = await syncDeletedIdsWithFirestore();
   const idbTracks = await idbGetAllTracks();
-  const deletedIds = getDeletedIds();
-  const mergedCustom: AudioTrack[] = [...idbTracks];
+  const mergedCustom: AudioTrack[] = idbTracks.filter(
+    (t) => !deletedIds.includes(t.id) && !deletedIds.includes(t.url)
+  );
 
   try {
     const snap = await getDocs(collection(db, "audio_library"));
     const tasks: Promise<void>[] = [];
     snap.forEach((d) => {
+      if (d.id === DELETED_AUDIO_META_DOC_ID) return;
       const data = d.data();
       const id = data?.id || d.id;
-      if (deletedIds.includes(id)) return;
-      const existing = idbTracks.find((t) => t.id === id && t.url);
+      if (deletedIds.includes(id) || (data?.url && deletedIds.includes(data.url))) return;
+      const existing = mergedCustom.find((t) => t.id === id && t.url);
       if (existing) return;
 
       tasks.push(
         reassembleFirestoreTrack(data, d.id).then(async (trk) => {
-          if (trk && trk.url && !deletedIds.includes(trk.url)) {
+          if (trk && trk.url && !deletedIds.includes(trk.id) && !deletedIds.includes(trk.url)) {
             mergedCustom.push(trk);
             await idbPutTrack(trk);
           }
@@ -493,15 +529,41 @@ export async function deleteAudioTrackAsync(
   idOrUrl: string,
   type: "bg" | "correct" | "wrong"
 ): Promise<AudioLibraryBundle> {
-  deleteAudioTrack(idOrUrl, type);
-  await idbDeleteTrack(idOrUrl);
+  const idbTracks = await idbGetAllTracks();
+  const matchedLocal = idbTracks.filter((t) => t.id === idOrUrl || t.url === idOrUrl);
+  const newDeleted = [
+    idOrUrl,
+    ...matchedLocal.map((m) => m.id),
+    ...matchedLocal.map((m) => m.url),
+  ].filter(Boolean);
+
+  newDeleted.forEach((item) => deleteAudioTrack(item, type));
+  await Promise.allSettled(newDeleted.map((item) => idbDeleteTrack(item)));
+  await syncDeletedIdsWithFirestore(newDeleted);
 
   try {
-    if (idOrUrl && !idOrUrl.startsWith("data:") && !idOrUrl.startsWith("/") && !idOrUrl.startsWith("http")) {
-      const chunksSnap = await getDocs(collection(db, "audio_library", idOrUrl, "chunks"));
-      await Promise.allSettled(chunksSnap.docs.map((c) => deleteDoc(c.ref)));
-      await deleteDoc(doc(db, "audio_library", idOrUrl));
-    }
+    const snap = await getDocs(collection(db, "audio_library"));
+    const deleteOps: Promise<void>[] = [];
+    snap.forEach((d) => {
+      if (d.id === DELETED_AUDIO_META_DOC_ID) return;
+      const data = d.data();
+      if (
+        d.id === idOrUrl ||
+        data?.id === idOrUrl ||
+        data?.url === idOrUrl ||
+        newDeleted.includes(d.id) ||
+        (data?.url && newDeleted.includes(data.url))
+      ) {
+        deleteOps.push(
+          (async () => {
+            const chunksSnap = await getDocs(collection(db, "audio_library", d.id, "chunks"));
+            await Promise.allSettled(chunksSnap.docs.map((c) => deleteDoc(c.ref)));
+            await deleteDoc(doc(db, "audio_library", d.id));
+          })()
+        );
+      }
+    });
+    await Promise.allSettled(deleteOps);
   } catch (e) {
     console.warn("Could not delete audio track from Firestore:", e);
   }

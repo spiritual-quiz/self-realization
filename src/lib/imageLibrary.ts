@@ -13,13 +13,93 @@ export interface ImageAsset {
 // Zero hardcoded images: 100% database-driven from Firestore
 export const DEFAULT_IMAGE_LIBRARY: ImageAsset[] = [];
 
+const IDB_NAME = "sr_image_library_db";
+const IDB_STORE = "images";
+
+// In-memory cache so resolveImageUrlByTag works even when localStorage exceeds 5MB quota
+let memoryImageCache: ImageAsset[] | null = null;
+
+function saveImageListToLocalStorageSafely(list: ImageAsset[]) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem("sr_image_library", JSON.stringify(list));
+  } catch (e) {
+    // Ignore QuotaExceededError — IndexedDB + Firestore + memoryImageCache hold full library
+  }
+}
+
+function openImageDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof window === "undefined" || !("indexedDB" in window)) {
+      reject(new Error("IndexedDB unavailable"));
+      return;
+    }
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const idb = req.result;
+      if (!idb.objectStoreNames.contains(IDB_STORE)) {
+        idb.createObjectStore(IDB_STORE, { keyPath: "id" });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error("IndexedDB open error"));
+  });
+}
+
+async function idbGetAllImages(): Promise<ImageAsset[]> {
+  try {
+    const idb = await openImageDb();
+    return await new Promise((resolve) => {
+      const tx = idb.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).getAll();
+      req.onsuccess = () => {
+        const res = Array.isArray(req.result) ? req.result : [];
+        idb.close();
+        resolve(res);
+      };
+      req.onerror = () => {
+        idb.close();
+        resolve([]);
+      };
+    });
+  } catch (e) {
+    return [];
+  }
+}
+
+async function idbReplaceAllImages(list: ImageAsset[]): Promise<void> {
+  try {
+    const idb = await openImageDb();
+    await new Promise<void>((resolve) => {
+      const tx = idb.transaction(IDB_STORE, "readwrite");
+      const store = tx.objectStore(IDB_STORE);
+      store.clear();
+      list.forEach((item) => store.put(item));
+      tx.oncomplete = () => {
+        idb.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        idb.close();
+        resolve();
+      };
+    });
+  } catch (e) {}
+}
+
 export function getStoredImageLibrary(): ImageAsset[] {
+  if (memoryImageCache && memoryImageCache.length > 0) {
+    return memoryImageCache;
+  }
   if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem("sr_image_library");
     if (raw !== null) {
       const parsed: ImageAsset[] = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
+      if (Array.isArray(parsed)) {
+        memoryImageCache = parsed;
+        return parsed;
+      }
     }
     return [];
   } catch (e) {
@@ -35,18 +115,43 @@ export async function fetchImageLibraryFromFirestore(): Promise<ImageAsset[]> {
       const data = d.data();
       list.push({ id: d.id, ...data } as ImageAsset);
     });
-    if (typeof window !== "undefined") {
-      localStorage.setItem("sr_image_library", JSON.stringify(list));
-    }
+
+    // Also include any IndexedDB-cached items not yet synced to Firestore
+    const idbList = await idbGetAllImages();
+    idbList.forEach((item) => {
+      if (item?.id && !list.some((x) => x.id === item.id || x.name.toLowerCase() === item.name?.toLowerCase())) {
+        list.push(item);
+      }
+    });
+
+    memoryImageCache = list;
+    await idbReplaceAllImages(list);
+    saveImageListToLocalStorageSafely(list);
     return list;
   } catch (e) {
     console.warn("Could not fetch image library from Firestore:", e);
+    const idbList = await idbGetAllImages();
+    if (idbList.length > 0) {
+      memoryImageCache = idbList;
+      return idbList;
+    }
     return getStoredImageLibrary();
   }
 }
 
-export async function saveImageToLibrary(asset: ImageAsset): Promise<ImageAsset[]> {
-  const current = getStoredImageLibrary();
+export async function saveImageToLibrary(
+  asset: ImageAsset,
+  currentAssetsOverride?: ImageAsset[]
+): Promise<ImageAsset[]> {
+  let current =
+    currentAssetsOverride && currentAssetsOverride.length > 0
+      ? currentAssetsOverride
+      : getStoredImageLibrary();
+  if (current.length === 0) {
+    const idbList = await idbGetAllImages();
+    if (idbList.length > 0) current = idbList;
+  }
+
   const normalizedName = asset.name.trim().toLowerCase();
   const normalizedUrl = (asset.url || "").trim();
 
@@ -87,44 +192,53 @@ export async function saveImageToLibrary(asset: ImageAsset): Promise<ImageAsset[
           )
       : [finalAsset, ...remaining];
 
-  if (typeof window !== "undefined") {
-    localStorage.setItem("sr_image_library", JSON.stringify(updated));
-  }
+  memoryImageCache = updated;
+  await idbReplaceAllImages(updated);
+  saveImageListToLocalStorageSafely(updated);
 
   // Persist primary doc cleanly and delete any extra stale duplicate docs in Firestore
-  try {
-    await setDoc(doc(db, "images", finalAsset.id), finalAsset);
-    const staleIds = matchedEntries
-      .map((m) => m.id)
-      .filter((id) => id && id !== finalAsset.id);
-    if (asset.id && asset.id !== finalAsset.id && !staleIds.includes(asset.id)) {
-      staleIds.push(asset.id);
-    }
+  await setDoc(doc(db, "images", finalAsset.id), finalAsset);
+  const staleIds = matchedEntries
+    .map((m) => m.id)
+    .filter((id) => id && id !== finalAsset.id);
+  if (asset.id && asset.id !== finalAsset.id && !staleIds.includes(asset.id)) {
+    staleIds.push(asset.id);
+  }
+  if (staleIds.length > 0) {
     await Promise.allSettled(
       staleIds.map((staleId) => deleteDoc(doc(db, "images", staleId)))
     );
-  } catch (e) {
-    console.warn("Could not save image to Firestore:", e);
   }
 
   return updated;
 }
 
-export async function deleteImageFromLibrary(idOrName: string): Promise<ImageAsset[]> {
+export async function deleteImageFromLibrary(
+  idOrName: string,
+  currentAssetsOverride?: ImageAsset[]
+): Promise<ImageAsset[]> {
   const target = idOrName.trim().toLowerCase();
 
-  // 1. Remove from active library
-  const current = getStoredImageLibrary();
-  const targetAsset = current.find(a => a.id === idOrName || a.name.toLowerCase() === target);
-  const updated = current.filter(
-    a => a.id !== idOrName && a.name.toLowerCase() !== target
-  );
-
-  if (typeof window !== "undefined") {
-    localStorage.setItem("sr_image_library", JSON.stringify(updated));
+  let current =
+    currentAssetsOverride && currentAssetsOverride.length > 0
+      ? currentAssetsOverride
+      : getStoredImageLibrary();
+  if (current.length === 0) {
+    const idbList = await idbGetAllImages();
+    if (idbList.length > 0) current = idbList;
   }
 
-  // 2. Permanently delete from Firestore database
+  const targetAsset = current.find(
+    (a) => a.id === idOrName || a.name.toLowerCase() === target
+  );
+  const updated = current.filter(
+    (a) => a.id !== idOrName && a.name.toLowerCase() !== target
+  );
+
+  memoryImageCache = updated;
+  await idbReplaceAllImages(updated);
+  saveImageListToLocalStorageSafely(updated);
+
   try {
     const docId = targetAsset?.id || idOrName;
     await deleteDoc(doc(db, "images", docId));
@@ -139,17 +253,24 @@ export function resolveImageUrlByTag(tagName?: string, fallbackUrl?: string): st
   const DEFAULT_FALLBACK = "https://www.iskconpune.com/wp-content/uploads/2026/06/1-1024x683.png";
   if (!tagName) return fallbackUrl || DEFAULT_FALLBACK;
   const clean = tagName.trim().toLowerCase();
-  
+
   // Direct URL provided
-  if (clean.startsWith("http://") || clean.startsWith("https://") || clean.startsWith("/") || clean.startsWith("data:")) {
+  if (
+    clean.startsWith("http://") ||
+    clean.startsWith("https://") ||
+    clean.startsWith("/") ||
+    clean.startsWith("data:")
+  ) {
     return tagName.trim();
   }
 
-  // Check stored active images from database
+  // Check stored active images from memory/localStorage
   if (typeof window !== "undefined") {
     try {
       const library = getStoredImageLibrary();
-      const match = library.find(img => img.name.toLowerCase() === clean || img.id === clean);
+      const match = library.find(
+        (img) => img.name.toLowerCase() === clean || img.id === clean
+      );
       if (match) return match.url;
     } catch (e) {}
   }
@@ -163,8 +284,8 @@ export function resolveImageUrlByTag(tagName?: string, fallbackUrl?: string): st
  * For Question Illustrations: 600 x 400 (3:2)
  */
 export async function scaleAndOptimizeImageFile(
-  file: File, 
-  targetWidth = 800, 
+  file: File,
+  targetWidth = 800,
   targetHeight = 500,
   quality = 0.85
 ): Promise<string> {
@@ -207,7 +328,11 @@ export async function scaleAndOptimizeImageFile(
           img.height * ratio
         );
 
-        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        let dataUrl = canvas.toDataURL("image/jpeg", quality);
+        // Ensure Firestore document stays comfortably below 1 MiB
+        if (dataUrl.length > 750_000) {
+          dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+        }
         resolve(dataUrl);
       };
       img.src = e.target?.result as string;
@@ -217,7 +342,7 @@ export async function scaleAndOptimizeImageFile(
 }
 
 export async function scaleBannerImage(file: File): Promise<string> {
-  return scaleAndOptimizeImageFile(file, 1200, 675, 0.88);
+  return scaleAndOptimizeImageFile(file, 1200, 675, 0.85);
 }
 
 export async function scaleQuestionImage(file: File): Promise<string> {
